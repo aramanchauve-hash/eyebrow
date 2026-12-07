@@ -7,6 +7,10 @@ import { createClient } from "@/lib/supabase/client";
 
 type AuthMode = "login" | "signup";
 
+interface AuthFormProps {
+  supabaseConfigured: boolean;
+}
+
 function sanitizeNextPath(rawNext: string | null): string {
   if (rawNext && rawNext.startsWith("/") && !rawNext.startsWith("//")) {
     return rawNext;
@@ -14,7 +18,7 @@ function sanitizeNextPath(rawNext: string | null): string {
   return "/account";
 }
 
-export function AuthForm() {
+export function AuthForm({ supabaseConfigured }: AuthFormProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const safeNext = sanitizeNextPath(searchParams.get("next"));
@@ -32,6 +36,18 @@ export function AuthForm() {
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
+
+    // Demonstration mode: no browser client can be created without the project keys.
+    if (!supabaseConfigured) {
+      const attempt =
+        mode === "login" ? "Connexion impossible" : "Création de compte impossible";
+      setConfirmationSent(null);
+      setErrorMsg(
+        `${attempt} : le projet Supabase partagé n'est pas encore relié à ce poste.`
+      );
+      return;
+    }
+
     setSubmitting(true);
     setErrorMsg(null);
     setConfirmationSent(null);
@@ -241,6 +257,14 @@ export function AuthForm() {
           {errorMsg && (
             <div className="border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-900">
               {errorMsg}
+              {!supabaseConfigured && (
+                <Link
+                  href="/setup"
+                  className="mt-1 block w-fit font-mono text-[11px] underline underline-offset-4"
+                >
+                  Configurer Supabase →
+                </Link>
+              )}
             </div>
           )}
 

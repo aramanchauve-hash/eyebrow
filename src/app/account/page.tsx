@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { AccountProfileForm } from "@/components/account-profile-form";
+import { SupabaseRequiredPage } from "@/components/supabase-required-notice";
 import { formatEuro } from "@/lib/data/catalog";
 import { createClient } from "@/lib/supabase/server";
 
@@ -72,6 +73,18 @@ async function AccountContent({
 }) {
   const { submitted } = await searchParams;
   const supabase = await createClient();
+
+  if (!supabase) {
+    return (
+      <SupabaseRequiredPage
+        eyebrow="Espace collectionneur"
+        title="Mon espace"
+        description="Profil, enchères en cours, œuvres déposées et acquisitions remportées : cet espace se construit à partir de votre compte collectionneur."
+        feature="L'espace collectionneur"
+      />
+    );
+  }
+
   const {
     data: { user },
   } = await supabase.auth.getUser();

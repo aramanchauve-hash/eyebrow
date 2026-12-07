@@ -15,6 +15,7 @@ import {
   CurationTeamManager,
   type TeamMemberRow,
 } from "@/components/curation-team-manager";
+import { SupabaseRequiredPage } from "@/components/supabase-required-notice";
 import { createClient } from "@/lib/supabase/server";
 
 function CurationSkeleton() {
@@ -28,6 +29,18 @@ function CurationSkeleton() {
 
 async function CurationContent() {
   const supabase = await createClient();
+
+  if (!supabase) {
+    return (
+      <SupabaseRequiredPage
+        eyebrow="Comité éditorial"
+        title="Salle de curation"
+        description="Validation des dépôts en attente, programmation des ventes thématiques et accréditations curatoriales."
+        feature="La salle de curation"
+      />
+    );
+  }
+
   const {
     data: { user },
   } = await supabase.auth.getUser();

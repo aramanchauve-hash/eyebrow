@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { AuthForm } from "@/components/auth-form";
+import { getSupabaseConfigStatus } from "@/lib/supabase/config";
 
 function AuthSkeleton() {
   return (
@@ -8,6 +9,8 @@ function AuthSkeleton() {
 }
 
 export default function LoginPage() {
+  const { configured } = getSupabaseConfigStatus();
+
   return (
     <div className="mx-auto max-w-xl px-6 py-12 sm:px-10 sm:py-16">
       <div className="mb-8 space-y-2 text-center">
@@ -24,7 +27,7 @@ export default function LoginPage() {
       </div>
 
       <Suspense fallback={<AuthSkeleton />}>
-        <AuthForm />
+        <AuthForm supabaseConfigured={configured} />
       </Suspense>
     </div>
   );
