@@ -11,6 +11,7 @@ interface HeaderAuthNavProps {
 export function HeaderAuthNav({ supabaseConfigured }: HeaderAuthNavProps) {
   const [displayName, setDisplayName] = useState<string | null>(null);
   const [role, setRole] = useState<string>("collector");
+  const [pendingOffersCount, setPendingOffersCount] = useState(0);
   const [isSignedIn, setIsSignedIn] = useState(false);
   const [loaded, setLoaded] = useState(!supabaseConfigured);
 
@@ -33,17 +34,30 @@ export function HeaderAuthNav({ supabaseConfigured }: HeaderAuthNavProps) {
         setIsSignedIn(false);
         setDisplayName(null);
         setRole("collector");
+        setPendingOffersCount(0);
         setLoaded(true);
         return;
       }
 
       setIsSignedIn(true);
 
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("display_name, role")
-        .eq("id", user.id)
-        .maybeSingle();
+      const [{ data: profile }, { data: myOffers }] = await Promise.all([
+        supabase
+          .from("profiles")
+          .select("display_name, role")
+          .eq("id", user.id)
+          .maybeSingle(),
+        supabase
+          .from("buyout_offers")
+          .select("id, status, seller_id, buyer_id")
+          .in("status", ["pending", "countered"]),
+      ]);
+
+      const actionableCount = (myOffers ?? []).filter(
+        (offer) =>
+          (offer.status === "pending" && offer.seller_id === user.id) ||
+          (offer.status === "countered" && offer.buyer_id === user.id)
+      ).length;
 
       if (!ignore) {
         setDisplayName(
@@ -55,6 +69,7 @@ export function HeaderAuthNav({ supabaseConfigured }: HeaderAuthNavProps) {
             "Collectionneur"
         );
         setRole(profile?.role ?? "collector");
+        setPendingOffersCount(actionableCount);
         setLoaded(true);
       }
     }
@@ -103,6 +118,11 @@ export function HeaderAuthNav({ supabaseConfigured }: HeaderAuthNavProps) {
           <span className="max-w-[150px] truncate">
             Mon espace · {displayName ?? "Collectionneur"}
           </span>
+          {pendingOffersCount > 0 && (
+            <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-400 px-1 font-mono text-[10px] font-semibold text-stone-950">
+              {pendingOffersCount}
+            </span>
+          )}
         </Link>
       </div>
     );

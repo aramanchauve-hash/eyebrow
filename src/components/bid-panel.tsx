@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { BuyoutOfferPanel } from "@/components/buyout-offer-panel";
 import { formatClosingSchedule, formatEuro } from "@/lib/data/catalog";
 import { createClient } from "@/lib/supabase/client";
 import type { ArtworkLot, ArtworkStatus, BidEntry } from "@/types/catalog";
@@ -79,6 +81,7 @@ export function BidPanel({
   initialBids,
   supabaseConfigured,
 }: BidPanelProps) {
+  const router = useRouter();
   const [currentBid, setCurrentBid] = useState<number | null>(
     artwork.currentBidEur
   );
@@ -86,11 +89,20 @@ export function BidPanel({
   const [bids, setBids] = useState<BidEntry[]>(initialBids);
   const [endsAt, setEndsAt] = useState<string | null>(artwork.endsAt);
   const [lotStatus, setLotStatus] = useState<ArtworkStatus>(artwork.status);
-  const [winnerId, setWinnerId] = useState<string | null>(
-    artwork.winnerId ?? null
-  );
   const [winningBid, setWinningBid] = useState<number | null>(
     artwork.winningBidEur ?? null
+  );
+  const [ownerId, setOwnerId] = useState<string | null>(
+    artwork.ownerId ?? artwork.winnerId ?? null
+  );
+  const [openToOffers, setOpenToOffers] = useState<boolean>(
+    artwork.openToOffers !== false
+  );
+  const [lastSalePrice, setLastSalePrice] = useState<number | null>(
+    artwork.lastSalePriceEur ?? artwork.winningBidEur ?? null
+  );
+  const [startingPrice, setStartingPrice] = useState<number>(
+    artwork.startingPriceEur
   );
   const [settling, setSettling] = useState(false);
 
@@ -108,8 +120,8 @@ export function BidPanel({
   );
   const countdown = computeCountdownText(endsAt, nowBucketMs);
 
-  const baseAmount = currentBid ?? artwork.startingPriceEur;
-  const minNextBid = computeMinNextBid(currentBid, artwork.startingPriceEur);
+  const baseAmount = currentBid ?? startingPrice;
+  const minNextBid = computeMinNextBid(currentBid, startingPrice);
 
   const [bidInput, setBidInput] = useState<string>(String(minNextBid));
   const [submitting, setSubmitting] = useState(false);
@@ -237,13 +249,22 @@ export function BidPanel({
             status?: string;
             winner_id?: string | null;
             winning_bid_eur?: number | null;
+            owner_id?: string | null;
+            open_to_offers?: boolean;
+            last_sale_price_eur?: number | null;
+            starting_price_eur?: number;
+            auction_round?: number;
           };
 
-          if (typeof row.current_bid_eur === "number") {
+          if (typeof row.starting_price_eur === "number") {
+            setStartingPrice(row.starting_price_eur);
+          }
+
+          if (row.current_bid_eur !== undefined) {
             setCurrentBid(row.current_bid_eur);
             const nextMin = computeMinNextBid(
               row.current_bid_eur,
-              artwork.startingPriceEur
+              row.starting_price_eur ?? artwork.startingPriceEur
             );
             setBidInput((prevInput) => {
               const numericPrev = Number.parseInt(prevInput, 10);
@@ -255,6 +276,9 @@ export function BidPanel({
           }
           if (typeof row.bids_count === "number") {
             setBidsCount(row.bids_count);
+            if (row.bids_count === 0) {
+              setBids([]);
+            }
           }
           if (row.ends_at !== undefined) {
             setEndsAt(row.ends_at);
@@ -262,11 +286,20 @@ export function BidPanel({
           if (row.status) {
             setLotStatus(row.status as ArtworkStatus);
           }
-          if (row.winner_id !== undefined) {
-            setWinnerId(row.winner_id);
+          if (row.winner_id !== undefined && row.owner_id === undefined) {
+            setOwnerId(row.winner_id);
           }
           if (row.winning_bid_eur !== undefined) {
             setWinningBid(row.winning_bid_eur);
+          }
+          if (row.owner_id !== undefined) {
+            setOwnerId(row.owner_id);
+          }
+          if (typeof row.open_to_offers === "boolean") {
+            setOpenToOffers(row.open_to_offers);
+          }
+          if (row.last_sale_price_eur !== undefined) {
+            setLastSalePrice(row.last_sale_price_eur);
           }
         }
       )
@@ -421,11 +454,20 @@ export function BidPanel({
     const res = data as {
       status?: ArtworkStatus;
       winner_id?: string | null;
+      owner_id?: string | null;
       winning_bid_eur?: number | null;
     };
     if (res.status) setLotStatus(res.status);
-    if (res.winner_id !== undefined) setWinnerId(res.winner_id);
-    if (res.winning_bid_eur !== undefined) setWinningBid(res.winning_bid_eur);
+    if (res.owner_id !== undefined || res.winner_id !== undefined) {
+      setOwnerId(res.owner_id ?? res.winner_id ?? null);
+    }
+    if (res.winning_bid_eur !== undefined) {
+      setWinningBid(res.winning_bid_eur);
+      setLastSalePrice(res.winning_bid_eur);
+    }
+    if (res.status === "sold") {
+      setOpenToOffers(true);
+    }
     setSettling(false);
   }
 
@@ -469,90 +511,79 @@ export function BidPanel({
                   : `bg-emerald-600 ${realtimeConnected ? "animate-pulse" : ""}`
             }`}
           />
-          Lot {String(artwork.lotNumber).padStart(2, "0")} ·{" "}
+          Pièce {String(artwork.lotNumber).padStart(2, "0")} ·{" "}
           {lotStatus === "sold"
-            ? "Adjugé"
+            ? "En collection"
             : lotStatus === "unsold"
-              ? "Non adjugé"
+              ? "Non cédé"
               : realtimeConnected
                 ? "En direct"
                 : "Enchères ouvertes"}
         </span>
         <span className="font-mono text-[11px] text-stone-600">
-          {isClosed ? "Vente clôturée" : (countdown ?? formatClosingSchedule(endsAt))}
+          {lotStatus === "sold"
+            ? openToOffers
+              ? "Ouvert aux offres"
+              : "Hors marché"
+            : isClosed
+              ? "Vente clôturée"
+              : (countdown ?? formatClosingSchedule(endsAt))}
         </span>
       </div>
 
       {/* Price & Estimate */}
-      <div className="space-y-4">
-        <div className="flex items-baseline justify-between gap-4">
-          <div>
-            <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-stone-400">
-              {lotStatus === "sold"
-                ? "Prix marteau"
-                : currentBid !== null
-                  ? "Enchère actuelle"
-                  : "Mise à prix"}
-            </p>
-            <p className="mt-1 font-serif text-4xl font-medium tracking-tight text-stone-950">
-              {formatEuro(
-                lotStatus === "sold" ? (winningBid ?? baseAmount) : baseAmount
-              )}
-            </p>
-          </div>
-          <div className="text-right">
-            <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-stone-400">
-              Estimation
-            </p>
-            <p className="mt-1 font-mono text-xs text-stone-700">
-              {formatEuro(artwork.estimateLowEur)} –{" "}
-              {formatEuro(artwork.estimateHighEur)}
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-2 bg-stone-50 px-3 py-2 text-xs text-stone-600">
-          <span>
-            {bidsCount} enchère{bidsCount > 1 ? "s" : ""} enregistrée
-            {bidsCount > 1 ? "s" : ""}
-          </span>
-          <span className="font-mono text-[11px] text-stone-700">
-            {reserveReached
-              ? "Prix de réserve atteint"
-              : "Prix de réserve non encore atteint"}
-          </span>
-        </div>
-      </div>
-
-      {/* Bidding action area */}
-      {lotStatus === "sold" ? (
-        <div className="space-y-3 border-t border-stone-100 pt-4">
-          <div className="border border-stone-200 bg-stone-50 p-4">
-            <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-stone-500">
-              Résultat de l&apos;adjudication
-            </p>
-            <p className="mt-1 font-serif text-xl font-medium text-stone-950">
-              Lot adjugé à {formatEuro(winningBid ?? baseAmount)}
-            </p>
-          </div>
-          {currentUser?.id && winnerId === currentUser.id && (
-            <div className="space-y-2 border border-emerald-200 bg-emerald-50 p-4 text-xs leading-relaxed text-emerald-950">
-              <p className="font-medium">
-                Félicitations — vous avez remporté cette œuvre !
+      {lotStatus !== "sold" && (
+        <div className="space-y-4">
+          <div className="flex items-baseline justify-between gap-4">
+            <div>
+              <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-stone-400">
+                {currentBid !== null ? "Enchère actuelle" : "Prix de départ"}
               </p>
-              <p>
-                Retrouvez ce lot dans vos acquisitions remportées sur votre
-                espace collectionneur.
+              <p className="mt-1 font-serif text-4xl font-medium tracking-tight text-stone-950">
+                {formatEuro(baseAmount)}
               </p>
-              <Link
-                href="/account"
-                className="inline-block font-mono text-[11px] font-medium underline underline-offset-4"
-              >
-                Voir mes acquisitions →
-              </Link>
             </div>
-          )}
+            <div className="text-right">
+              <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-stone-400">
+                Estimation
+              </p>
+              <p className="mt-1 font-mono text-xs text-stone-700">
+                {formatEuro(artwork.estimateLowEur)} –{" "}
+                {formatEuro(artwork.estimateHighEur)}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 bg-stone-50 px-3 py-2 text-xs text-stone-600">
+            <span>
+              {bidsCount} enchère{bidsCount > 1 ? "s" : ""} enregistrée
+              {bidsCount > 1 ? "s" : ""}
+            </span>
+            <span className="font-mono text-[11px] text-stone-700">
+              {reserveReached
+                ? "Prix de réserve atteint"
+                : "Prix de réserve non encore atteint"}
+            </span>
+          </div>
         </div>
+      )}
+
+      {/* Bidding or Post-Sale Buyout area */}
+      {lotStatus === "sold" ? (
+        <BuyoutOfferPanel
+          artwork={{
+            ...artwork,
+            ownerId,
+            openToOffers,
+            lastSalePriceEur: lastSalePrice,
+          }}
+          currentUserId={currentUser?.id ?? null}
+          lastSalePriceEur={lastSalePrice ?? winningBid}
+          supabaseConfigured={supabaseConfigured}
+          onArtworkMutated={async () => {
+            router.refresh();
+          }}
+        />
       ) : lotStatus === "unsold" ? (
         <div className="border border-stone-200 bg-stone-50 p-4 text-xs leading-relaxed text-stone-700">
           Enchère clôturée — Prix de réserve non atteint.

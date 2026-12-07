@@ -2,8 +2,29 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { AccountProfileForm } from "@/components/account-profile-form";
+import {
+  BuyoutOffersManager,
+  type AccountBuyoutOfferItem,
+} from "@/components/buyout-offers-manager";
 import { formatEuro } from "@/lib/data/catalog";
 import { createClient } from "@/lib/supabase/server";
+
+interface JoinedBuyoutOfferRow {
+  id: string;
+  artwork_id: string;
+  buyer_id: string;
+  seller_id: string;
+  amount_eur: number;
+  counter_amount_eur: number | null;
+  message: string | null;
+  status: string;
+  created_at: string;
+  artworks: {
+    slug: string;
+    title: string;
+    artist_name: string;
+  } | null;
+}
 
 interface JoinedBidRow {
   id: string;
@@ -84,7 +105,8 @@ async function AccountContent({
     { data: profile },
     { data: rawBids },
     { data: submittedArtworks },
-    { data: wonArtworks },
+    { data: ownedArtworks },
+    { data: rawBuyoutOffers },
   ] = await Promise.all([
     supabase
       .from("profiles")
@@ -111,12 +133,76 @@ async function AccountContent({
     supabase
       .from("artworks")
       .select(
-        "id, slug, lot_number, title, artist_name, winning_bid_eur, current_bid_eur, seller_label, seller_location, closed_at"
+        "id, slug, lot_number, title, artist_name, winning_bid_eur, last_sale_price_eur, current_bid_eur, open_to_offers, seller_label, seller_location, closed_at"
       )
-      .eq("winner_id", user.id)
+      .eq("owner_id", user.id)
       .eq("status", "sold")
       .order("closed_at", { ascending: false }),
+    supabase
+      .from("buyout_offers")
+      .select(
+        "id, artwork_id, buyer_id, seller_id, amount_eur, counter_amount_eur, message, status, created_at, artworks(slug, title, artist_name)"
+      )
+      .or(`buyer_id.eq.${user.id},seller_id.eq.${user.id}`)
+      .order("created_at", { ascending: false })
+      .limit(30),
   ]);
+
+  const rawOfferRows = (rawBuyoutOffers ?? []) as unknown as JoinedBuyoutOfferRow[];
+  const counterpartyIds = Array.from(
+    new Set(
+      rawOfferRows
+        .map((offer) =>
+          offer.seller_id === user.id ? offer.buyer_id : offer.seller_id
+        )
+        .filter(Boolean)
+    )
+  );
+  const counterpartyLookup = new Map<
+    string,
+    { display_name: string; username: string | null }
+  >();
+  if (counterpartyIds.length > 0) {
+    const { data: counterparties } = await supabase
+      .from("profiles")
+      .select("id, display_name, username")
+      .in("id", counterpartyIds);
+    for (const cp of counterparties ?? []) {
+      counterpartyLookup.set(cp.id, {
+        display_name: cp.display_name,
+        username: cp.username,
+      });
+    }
+  }
+
+  const mapAccountOffer = (
+    row: JoinedBuyoutOfferRow,
+    counterpartyId: string
+  ): AccountBuyoutOfferItem => {
+    const cp = counterpartyLookup.get(counterpartyId);
+    return {
+      id: row.id,
+      artworkId: row.artwork_id,
+      artworkSlug: row.artworks?.slug ?? "",
+      artworkTitle: row.artworks?.title ?? "Œuvre eyebrow",
+      artistName: row.artworks?.artist_name ?? "Artiste",
+      counterpartyName: cp?.display_name ?? "Collectionneur",
+      counterpartyUsername: cp?.username ?? null,
+      amountEur: row.amount_eur,
+      counterAmountEur: row.counter_amount_eur,
+      message: row.message,
+      status: row.status as AccountBuyoutOfferItem["status"],
+      createdAt: row.created_at,
+    };
+  };
+
+  const incomingOffers: AccountBuyoutOfferItem[] = rawOfferRows
+    .filter((row) => row.seller_id === user.id && Boolean(row.artworks))
+    .map((row) => mapAccountOffer(row, row.buyer_id));
+
+  const sentOffers: AccountBuyoutOfferItem[] = rawOfferRows
+    .filter((row) => row.buyer_id === user.id && Boolean(row.artworks))
+    .map((row) => mapAccountOffer(row, row.seller_id));
 
   // Aggregate collector's highest bid per lot
   const lotMap = new Map<
@@ -152,7 +238,7 @@ async function AccountContent({
 
   const participatedLots = Array.from(lotMap.values());
   const consignments = submittedArtworks ?? [];
-  const wonLots = wonArtworks ?? [];
+  const ownedLots = ownedArtworks ?? [];
   const displayName =
     profile?.display_name ??
     (typeof user.user_metadata?.display_name === "string"
@@ -205,6 +291,14 @@ async function AccountContent({
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
+          {profile?.username && (
+            <Link
+              href={`/u/${profile.username}`}
+              className="border border-stone-900 bg-stone-950 px-4 py-2 text-xs font-medium text-stone-50 transition-colors hover:bg-stone-800"
+            >
+              Ma vitrine @{profile.username} →
+            </Link>
+          )}
           {canCurate && (
             <Link
               href="/curation"
@@ -224,19 +318,24 @@ async function AccountContent({
         </div>
       </section>
 
-      {wonLots.length > 0 && (
+      {ownedLots.length > 0 && (
         <section className="space-y-4 border border-emerald-200 bg-emerald-50/40 p-6">
-          <div className="border-b border-emerald-200/70 pb-3">
-            <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-emerald-800">
-              Adjudications remportées
-            </p>
-            <h2 className="mt-1 font-serif text-2xl font-medium text-stone-950">
-              Mes acquisitions remportées ({wonLots.length})
-            </h2>
+          <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-emerald-200/70 pb-3">
+            <div>
+              <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-emerald-800">
+                Pièces conservées chez vous
+              </p>
+              <h2 className="mt-1 font-serif text-2xl font-medium text-stone-950">
+                Ma collection ({ownedLots.length})
+              </h2>
+            </div>
+            <span className="font-mono text-[11px] text-stone-600">
+              Cliquez sur une pièce pour régler vos offres ou relancer une enchère
+            </span>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
-            {wonLots.map((lot) => (
+            {ownedLots.map((lot) => (
               <Link
                 key={lot.id}
                 href={`/artworks/${lot.slug}`}
@@ -244,9 +343,15 @@ async function AccountContent({
               >
                 <div className="space-y-1">
                   <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-wider text-stone-500">
-                    <span>Lot {String(lot.lot_number).padStart(2, "0")}</span>
-                    <span className="rounded-full bg-stone-950 px-2 py-0.5 text-stone-50">
-                      Adjugé
+                    <span>Pièce {String(lot.lot_number).padStart(2, "0")}</span>
+                    <span
+                      className={
+                        lot.open_to_offers
+                          ? "rounded-full border border-emerald-700/30 bg-emerald-50 px-2 py-0.5 text-emerald-900"
+                          : "rounded-full bg-stone-200 px-2 py-0.5 text-stone-700"
+                      }
+                    >
+                      {lot.open_to_offers ? "Ouverte aux offres" : "Hors marché"}
                     </span>
                   </div>
                   <p className="font-serif text-xl font-medium text-stone-950">
@@ -255,15 +360,18 @@ async function AccountContent({
                   <p className="font-serif text-base italic text-stone-700">
                     {lot.title}
                   </p>
-                  <p className="pt-1 text-xs text-stone-500">
-                    Provenance cédant : {lot.seller_label} ({lot.seller_location})
-                  </p>
                 </div>
 
                 <div className="mt-4 flex items-center justify-between border-t border-stone-100 pt-3 font-mono text-xs">
-                  <span className="text-stone-500">Prix marteau</span>
+                  <span className="text-stone-500">Dernier prix</span>
                   <span className="font-medium text-stone-950">
-                    {formatEuro(lot.winning_bid_eur ?? lot.current_bid_eur ?? 0)} →
+                    {formatEuro(
+                      lot.last_sale_price_eur ??
+                        lot.winning_bid_eur ??
+                        lot.current_bid_eur ??
+                        0
+                    )}{" "}
+                    →
                   </span>
                 </div>
               </Link>
@@ -271,6 +379,11 @@ async function AccountContent({
           </div>
         </section>
       )}
+
+      <BuyoutOffersManager
+        incomingOffers={incomingOffers}
+        sentOffers={sentOffers}
+      />
 
       <div className="grid items-start gap-8 lg:grid-cols-12">
         <div className="space-y-8 lg:col-span-7">
