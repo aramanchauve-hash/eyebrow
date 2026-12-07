@@ -34,6 +34,8 @@ begin
 end;
 $$;
 
+revoke all on function public.handle_new_user() from public, anon, authenticated;
+
 drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created
   after insert on auth.users
@@ -58,6 +60,8 @@ create table if not exists public.auctions (
   ends_at timestamptz not null,
   created_at timestamptz not null default now()
 );
+
+create index if not exists idx_auctions_curator_id on public.auctions (curator_id);
 
 -- 3. Œuvres / Lots curatés
 create table if not exists public.artworks (
@@ -98,6 +102,8 @@ create table if not exists public.artworks (
 
 create index if not exists idx_artworks_auction_lot on public.artworks (auction_id, lot_number);
 create index if not exists idx_artworks_status on public.artworks (status);
+create index if not exists idx_artworks_seller_id on public.artworks (seller_id);
+create index if not exists idx_artworks_curated_by on public.artworks (curated_by);
 
 -- 4. Enchères posées sur les lots
 create table if not exists public.bids (
@@ -111,6 +117,7 @@ create table if not exists public.bids (
 
 create index if not exists idx_bids_artwork_amount on public.bids (artwork_id, amount_eur desc);
 create index if not exists idx_bids_artwork_created on public.bids (artwork_id, created_at desc);
+create index if not exists idx_bids_bidder_id on public.bids (bidder_id);
 
 -- 5. Fonction RPC atomique pour placer une enchère (anti-race condition + anti-sniping +2 min)
 create or replace function public.place_bid(
@@ -200,10 +207,17 @@ begin
 end;
 $$;
 
-revoke all on function public.place_bid(uuid, integer) from public;
+revoke all on function public.place_bid(uuid, integer) from public, anon;
 grant execute on function public.place_bid(uuid, integer) to authenticated;
 
--- 6. Row Level Security (RLS)
+-- 6. Privilèges explicites (moindre privilège sur tables et colonnes)
+grant usage on schema public to anon, authenticated;
+revoke insert, update, delete on public.profiles, public.auctions, public.artworks, public.bids from anon, authenticated;
+grant select on public.profiles, public.auctions, public.artworks, public.bids to anon, authenticated;
+grant update (username, display_name, bio, location, avatar_url) on public.profiles to authenticated;
+grant insert on public.artworks to authenticated;
+
+-- 7. Row Level Security (RLS)
 alter table public.profiles enable row level security;
 alter table public.auctions enable row level security;
 alter table public.artworks enable row level security;
@@ -212,39 +226,44 @@ alter table public.bids enable row level security;
 drop policy if exists "Public profiles are viewable" on public.profiles;
 create policy "Public profiles are viewable"
   on public.profiles for select
+  to anon, authenticated
   using (true);
 
 drop policy if exists "Users can update own profile" on public.profiles;
 create policy "Users can update own profile"
   on public.profiles for update
-  using (auth.uid() = id)
-  with check (auth.uid() = id);
+  to authenticated
+  using ((select auth.uid()) = id)
+  with check ((select auth.uid()) = id);
 
 drop policy if exists "Published auctions are viewable" on public.auctions;
 create policy "Published auctions are viewable"
   on public.auctions for select
+  to anon, authenticated
   using (status in ('upcoming', 'live', 'ended'));
 
 drop policy if exists "Curated artworks are viewable" on public.artworks;
 create policy "Curated artworks are viewable"
   on public.artworks for select
+  to anon, authenticated
   using (
     status in ('approved', 'active', 'sold')
-    or auth.uid() = seller_id
+    or (select auth.uid()) = seller_id
   );
 
 drop policy if exists "Collectors can submit artworks for curation" on public.artworks;
 create policy "Collectors can submit artworks for curation"
   on public.artworks for insert
   to authenticated
-  with check (auth.uid() = seller_id and status = 'pending_curation');
+  with check ((select auth.uid()) = seller_id and status = 'pending_curation');
 
 drop policy if exists "Bids are publicly viewable" on public.bids;
 create policy "Bids are publicly viewable"
   on public.bids for select
+  to anon, authenticated
   using (true);
 
--- 7. Activer Supabase Realtime sur artworks et bids (sans erreur si déjà ajouté)
+-- 8. Activer Supabase Realtime sur artworks et bids (sans erreur si déjà ajouté)
 do $$
 begin
   alter publication supabase_realtime add table public.artworks;
