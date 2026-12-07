@@ -80,31 +80,43 @@ async function AccountContent({
     redirect("/login?next=/account");
   }
 
-  const [{ data: profile }, { data: rawBids }, { data: submittedArtworks }] =
-    await Promise.all([
-      supabase
-        .from("profiles")
-        .select(
-          "id, display_name, username, location, bio, role, reputation_score"
-        )
-        .eq("id", user.id)
-        .maybeSingle(),
-      supabase
-        .from("bids")
-        .select(
-          "id, amount_eur, created_at, artwork_id, artworks(slug, lot_number, title, artist_name, current_bid_eur, status)"
-        )
-        .eq("bidder_id", user.id)
-        .order("created_at", { ascending: false })
-        .limit(30),
-      supabase
-        .from("artworks")
-        .select(
-          "id, slug, lot_number, title, artist_name, status, estimate_low_eur, estimate_high_eur, current_bid_eur, rejection_reason"
-        )
-        .eq("seller_id", user.id)
-        .order("created_at", { ascending: false }),
-    ]);
+  const [
+    { data: profile },
+    { data: rawBids },
+    { data: submittedArtworks },
+    { data: wonArtworks },
+  ] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select(
+        "id, display_name, username, location, bio, role, reputation_score"
+      )
+      .eq("id", user.id)
+      .maybeSingle(),
+    supabase
+      .from("bids")
+      .select(
+        "id, amount_eur, created_at, artwork_id, artworks(slug, lot_number, title, artist_name, current_bid_eur, status)"
+      )
+      .eq("bidder_id", user.id)
+      .order("created_at", { ascending: false })
+      .limit(30),
+    supabase
+      .from("artworks")
+      .select(
+        "id, slug, lot_number, title, artist_name, status, estimate_low_eur, estimate_high_eur, current_bid_eur, rejection_reason"
+      )
+      .eq("seller_id", user.id)
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("artworks")
+      .select(
+        "id, slug, lot_number, title, artist_name, winning_bid_eur, current_bid_eur, seller_label, seller_location, closed_at"
+      )
+      .eq("winner_id", user.id)
+      .eq("status", "sold")
+      .order("closed_at", { ascending: false }),
+  ]);
 
   // Aggregate collector's highest bid per lot
   const lotMap = new Map<
@@ -140,6 +152,7 @@ async function AccountContent({
 
   const participatedLots = Array.from(lotMap.values());
   const consignments = submittedArtworks ?? [];
+  const wonLots = wonArtworks ?? [];
   const displayName =
     profile?.display_name ??
     (typeof user.user_metadata?.display_name === "string"
@@ -211,6 +224,54 @@ async function AccountContent({
         </div>
       </section>
 
+      {wonLots.length > 0 && (
+        <section className="space-y-4 border border-emerald-200 bg-emerald-50/40 p-6">
+          <div className="border-b border-emerald-200/70 pb-3">
+            <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-emerald-800">
+              Adjudications remportées
+            </p>
+            <h2 className="mt-1 font-serif text-2xl font-medium text-stone-950">
+              Mes acquisitions remportées ({wonLots.length})
+            </h2>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            {wonLots.map((lot) => (
+              <Link
+                key={lot.id}
+                href={`/artworks/${lot.slug}`}
+                className="flex flex-col justify-between border border-emerald-200 bg-white p-4 transition-colors hover:border-emerald-500"
+              >
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-wider text-stone-500">
+                    <span>Lot {String(lot.lot_number).padStart(2, "0")}</span>
+                    <span className="rounded-full bg-stone-950 px-2 py-0.5 text-stone-50">
+                      Adjugé
+                    </span>
+                  </div>
+                  <p className="font-serif text-xl font-medium text-stone-950">
+                    {lot.artist_name}
+                  </p>
+                  <p className="font-serif text-base italic text-stone-700">
+                    {lot.title}
+                  </p>
+                  <p className="pt-1 text-xs text-stone-500">
+                    Provenance cédant : {lot.seller_label} ({lot.seller_location})
+                  </p>
+                </div>
+
+                <div className="mt-4 flex items-center justify-between border-t border-stone-100 pt-3 font-mono text-xs">
+                  <span className="text-stone-500">Prix marteau</span>
+                  <span className="font-medium text-stone-950">
+                    {formatEuro(lot.winning_bid_eur ?? lot.current_bid_eur ?? 0)} →
+                  </span>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
       <div className="grid items-start gap-8 lg:grid-cols-12">
         <div className="space-y-8 lg:col-span-7">
           <AccountProfileForm
@@ -254,7 +315,8 @@ async function AccountContent({
                   const isPublic =
                     item.status === "approved" ||
                     item.status === "active" ||
-                    item.status === "sold";
+                    item.status === "sold" ||
+                    item.status === "unsold";
 
                   return (
                     <li key={item.id} className="space-y-2 py-4 first:pt-1 last:pb-1">
@@ -323,6 +385,25 @@ async function AccountContent({
               {participatedLots.map((item) => {
                 const isLeading =
                   item.currentBid !== null && item.myMaxBid >= item.currentBid;
+                const isWon = item.status === "sold" && isLeading;
+                const isClosed =
+                  item.status === "sold" || item.status === "unsold";
+
+                const badgeClasses = isWon
+                  ? "bg-stone-950 text-stone-50"
+                  : isClosed
+                    ? "bg-stone-100 text-stone-700"
+                    : isLeading
+                      ? "bg-emerald-50 text-emerald-900"
+                      : "bg-amber-50 text-amber-900";
+                const badgeLabel = isWon
+                  ? "Remporté"
+                  : isClosed
+                    ? "Clôturé"
+                    : isLeading
+                      ? "En tête"
+                      : "Surenchéri";
+
                 return (
                   <li key={item.artworkId} className="py-3.5 first:pt-1 last:pb-1">
                     <Link
@@ -334,13 +415,9 @@ async function AccountContent({
                           Lot {String(item.lotNumber).padStart(2, "0")}
                         </span>
                         <span
-                          className={`rounded-full px-2 py-0.5 font-mono text-[10px] ${
-                            isLeading
-                              ? "bg-emerald-50 text-emerald-900"
-                              : "bg-amber-50 text-amber-900"
-                          }`}
+                          className={`rounded-full px-2 py-0.5 font-mono text-[10px] ${badgeClasses}`}
                         >
-                          {isLeading ? "En tête" : "Surenchéri"}
+                          {badgeLabel}
                         </span>
                       </div>
                       <p className="font-serif text-lg text-stone-950 group-hover:underline">

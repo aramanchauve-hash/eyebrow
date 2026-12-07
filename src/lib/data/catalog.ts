@@ -57,6 +57,8 @@ interface DbArtworkRow {
   bids_count: number;
   status: string;
   ends_at: string | null;
+  winner_id: string | null;
+  winning_bid_eur: number | null;
 }
 
 interface DbBidRow {
@@ -139,6 +141,8 @@ function mapArtworkRow(
     bidsCount: row.bids_count,
     status: row.status as ArtworkStatus,
     endsAt: row.ends_at,
+    winnerId: row.winner_id,
+    winningBidEur: row.winning_bid_eur,
   };
 }
 
@@ -218,9 +222,9 @@ export async function getHomeData(): Promise<{
         supabase
           .from("artworks")
           .select(
-            "id, slug, lot_number, auction_id, seller_id, seller_label, seller_location, curator_name, title, artist_name, artist_dates, origin_country, school_movement, year_created, medium, dimensions, condition_report, provenance, curator_note, visual_palette, image_urls, estimate_low_eur, estimate_high_eur, starting_price_eur, reserve_price_eur, current_bid_eur, bids_count, status, ends_at"
+            "id, slug, lot_number, auction_id, seller_id, seller_label, seller_location, curator_name, title, artist_name, artist_dates, origin_country, school_movement, year_created, medium, dimensions, condition_report, provenance, curator_note, visual_palette, image_urls, estimate_low_eur, estimate_high_eur, starting_price_eur, reserve_price_eur, current_bid_eur, bids_count, status, ends_at, winner_id, winning_bid_eur"
           )
-          .in("status", ["approved", "active", "sold"])
+          .in("status", ["approved", "active", "sold", "unsold"])
           .order("lot_number", { ascending: true }),
       ]);
 

@@ -20,6 +20,7 @@ export type Database = {
           artist_name: string;
           auction_id: string | null;
           bids_count: number;
+          closed_at: string | null;
           condition_report: string;
           created_at: string;
           curated_by: string | null;
@@ -47,6 +48,8 @@ export type Database = {
           status: string;
           title: string;
           visual_palette: string;
+          winner_id: string | null;
+          winning_bid_eur: number | null;
           year_created: string;
         };
         ComputedFields: never;
@@ -55,6 +58,7 @@ export type Database = {
           artist_name: string;
           auction_id?: string | null;
           bids_count?: number;
+          closed_at?: string | null;
           condition_report: string;
           created_at?: string;
           curated_by?: string | null;
@@ -82,6 +86,8 @@ export type Database = {
           status?: string;
           title: string;
           visual_palette?: string;
+          winner_id?: string | null;
+          winning_bid_eur?: number | null;
           year_created: string;
         };
         Update: {
@@ -89,6 +95,7 @@ export type Database = {
           artist_name?: string;
           auction_id?: string | null;
           bids_count?: number;
+          closed_at?: string | null;
           condition_report?: string;
           created_at?: string;
           curated_by?: string | null;
@@ -116,6 +123,8 @@ export type Database = {
           status?: string;
           title?: string;
           visual_palette?: string;
+          winner_id?: string | null;
+          winning_bid_eur?: number | null;
           year_created?: string;
         };
         Relationships: [
@@ -136,6 +145,13 @@ export type Database = {
           {
             foreignKeyName: "artworks_seller_id_fkey";
             columns: ["seller_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "artworks_winner_id_fkey";
+            columns: ["winner_id"];
             isOneToOne: false;
             referencedRelation: "profiles";
             referencedColumns: ["id"];
@@ -293,8 +309,17 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      close_auction_sale: { Args: { p_auction_id: string }; Returns: Json };
       place_bid: {
         Args: { p_amount_eur: number; p_artwork_id: string };
+        Returns: Json;
+      };
+      set_member_role: {
+        Args: { p_new_role: string; p_target_user_id: string };
+        Returns: Json;
+      };
+      settle_artwork_lot: {
+        Args: { p_artwork_id: string; p_force_by_curator?: boolean };
         Returns: Json;
       };
     };

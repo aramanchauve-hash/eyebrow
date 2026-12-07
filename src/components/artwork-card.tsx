@@ -8,7 +8,11 @@ interface ArtworkCardProps {
 }
 
 export function ArtworkCard({ lot }: ArtworkCardProps) {
-  const displayedBid = lot.currentBidEur ?? lot.startingPriceEur;
+  const isSold = lot.status === "sold";
+  const isUnsold = lot.status === "unsold";
+  const displayedBid = isSold
+    ? (lot.winningBidEur ?? lot.currentBidEur ?? lot.startingPriceEur)
+    : (lot.currentBidEur ?? lot.startingPriceEur);
 
   return (
     <Link
@@ -30,7 +34,17 @@ export function ArtworkCard({ lot }: ArtworkCardProps) {
             <span>
               Lot {String(lot.lotNumber).padStart(2, "0")} · {lot.originCountry}
             </span>
-            <span>{lot.yearCreated}</span>
+            {isSold ? (
+              <span className="rounded-full bg-stone-950 px-2 py-0.5 text-[9px] text-stone-50">
+                Adjugé
+              </span>
+            ) : isUnsold ? (
+              <span className="rounded-full bg-stone-100 px-2 py-0.5 text-[9px] text-stone-600">
+                Clôturé · Non adjugé
+              </span>
+            ) : (
+              <span>{lot.yearCreated}</span>
+            )}
           </div>
 
           <h3 className="font-serif text-xl font-medium leading-snug text-stone-950">
@@ -55,7 +69,13 @@ export function ArtworkCard({ lot }: ArtworkCardProps) {
       <div className="mt-5 flex items-end justify-between border-t border-stone-100 pt-3">
         <div>
           <p className="font-mono text-[10px] uppercase tracking-wider text-stone-400">
-            {lot.currentBidEur !== null ? "Enchère actuelle" : "Mise à prix"}
+            {isSold
+              ? "Prix marteau"
+              : isUnsold
+                ? "Clôturé"
+                : lot.currentBidEur !== null
+                  ? "Enchère actuelle"
+                  : "Mise à prix"}
           </p>
           <p className="font-serif text-xl font-medium text-stone-950">
             {formatEuro(displayedBid)}

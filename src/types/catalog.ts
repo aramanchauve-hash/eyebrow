@@ -67,6 +67,8 @@ export interface ArtworkLot {
   bidsCount: number;
   status: ArtworkStatus;
   endsAt: string | null;
+  winnerId?: string | null;
+  winningBidEur?: number | null;
 }
 
 export interface BidEntry {
