@@ -26,6 +26,33 @@ const ROLE_LABELS: Record<string, string> = {
   admin: "Direction curatoriale",
 };
 
+const CONSIGNMENT_BADGES: Record<string, { label: string; classes: string }> = {
+  pending_curation: {
+    label: "En attente de curation",
+    classes: "bg-amber-50 text-amber-900",
+  },
+  approved: {
+    label: "Validé",
+    classes: "bg-emerald-50 text-emerald-900",
+  },
+  active: {
+    label: "Aux enchères",
+    classes: "bg-emerald-50 text-emerald-900",
+  },
+  sold: {
+    label: "Adjugé",
+    classes: "bg-stone-900 text-stone-50",
+  },
+  rejected: {
+    label: "Complément demandé",
+    classes: "bg-red-50 text-red-900",
+  },
+  unsold: {
+    label: "Non adjugé",
+    classes: "bg-stone-100 text-stone-700",
+  },
+};
+
 function AccountSkeleton() {
   return (
     <div className="mx-auto max-w-5xl space-y-8 px-6 py-12 sm:px-10">
@@ -38,7 +65,12 @@ function AccountSkeleton() {
   );
 }
 
-async function AccountContent() {
+async function AccountContent({
+  searchParams,
+}: {
+  searchParams: Promise<{ submitted?: string }>;
+}) {
+  const { submitted } = await searchParams;
   const supabase = await createClient();
   const {
     data: { user },
@@ -48,21 +80,31 @@ async function AccountContent() {
     redirect("/login?next=/account");
   }
 
-  const [{ data: profile }, { data: rawBids }] = await Promise.all([
-    supabase
-      .from("profiles")
-      .select("id, display_name, username, location, bio, role, reputation_score")
-      .eq("id", user.id)
-      .maybeSingle(),
-    supabase
-      .from("bids")
-      .select(
-        "id, amount_eur, created_at, artwork_id, artworks(slug, lot_number, title, artist_name, current_bid_eur, status)"
-      )
-      .eq("bidder_id", user.id)
-      .order("created_at", { ascending: false })
-      .limit(30),
-  ]);
+  const [{ data: profile }, { data: rawBids }, { data: submittedArtworks }] =
+    await Promise.all([
+      supabase
+        .from("profiles")
+        .select(
+          "id, display_name, username, location, bio, role, reputation_score"
+        )
+        .eq("id", user.id)
+        .maybeSingle(),
+      supabase
+        .from("bids")
+        .select(
+          "id, amount_eur, created_at, artwork_id, artworks(slug, lot_number, title, artist_name, current_bid_eur, status)"
+        )
+        .eq("bidder_id", user.id)
+        .order("created_at", { ascending: false })
+        .limit(30),
+      supabase
+        .from("artworks")
+        .select(
+          "id, slug, lot_number, title, artist_name, status, estimate_low_eur, estimate_high_eur, current_bid_eur, rejection_reason"
+        )
+        .eq("seller_id", user.id)
+        .order("created_at", { ascending: false }),
+    ]);
 
   // Aggregate collector's highest bid per lot
   const lotMap = new Map<
@@ -97,6 +139,7 @@ async function AccountContent() {
   }
 
   const participatedLots = Array.from(lotMap.values());
+  const consignments = submittedArtworks ?? [];
   const displayName =
     profile?.display_name ??
     (typeof user.user_metadata?.display_name === "string"
@@ -109,10 +152,21 @@ async function AccountContent() {
     (typeof user.user_metadata?.location === "string"
       ? user.user_metadata.location
       : "");
-  const roleLabel = ROLE_LABELS[profile?.role ?? "collector"] ?? "Collectionneur";
+  const role = profile?.role ?? "collector";
+  const roleLabel = ROLE_LABELS[role] ?? "Collectionneur";
+  const canCurate = role === "curator" || role === "admin";
 
   return (
     <div className="mx-auto max-w-5xl space-y-10 px-6 py-12 sm:px-10">
+      {submitted === "1" && (
+        <div className="border border-emerald-200 bg-emerald-50 px-5 py-4 text-sm text-emerald-950">
+          <strong>Dossier transmis à la salle de curation.</strong> Votre œuvre
+          apparaît ci-dessous ; dès sa validation par un curateur, vous
+          recevrez <strong>+10 pts de réputation</strong> et elle entrera dans
+          le catalogue des enchères.
+        </div>
+      )}
+
       {/* Header summary card */}
       <section className="flex flex-wrap items-center justify-between gap-6 border border-stone-200 bg-white p-6 sm:p-8">
         <div className="space-y-2">
@@ -137,18 +191,28 @@ async function AccountContent() {
           </p>
         </div>
 
-        <form action="/auth/signout" method="post">
-          <button
-            type="submit"
-            className="border border-stone-300 bg-white px-4 py-2 text-xs font-medium text-stone-800 transition-colors hover:border-stone-600 hover:text-stone-950"
-          >
-            Se déconnecter
-          </button>
-        </form>
+        <div className="flex flex-wrap items-center gap-3">
+          {canCurate && (
+            <Link
+              href="/curation"
+              className="border border-amber-700/40 bg-amber-50 px-4 py-2 text-xs font-medium text-amber-950 transition-colors hover:border-amber-700"
+            >
+              Salle de curation →
+            </Link>
+          )}
+          <form action="/auth/signout" method="post">
+            <button
+              type="submit"
+              className="border border-stone-300 bg-white px-4 py-2 text-xs font-medium text-stone-800 transition-colors hover:border-stone-600 hover:text-stone-950"
+            >
+              Se déconnecter
+            </button>
+          </form>
+        </div>
       </section>
 
       <div className="grid items-start gap-8 lg:grid-cols-12">
-        <div className="lg:col-span-7">
+        <div className="space-y-8 lg:col-span-7">
           <AccountProfileForm
             userId={user.id}
             initialDisplayName={displayName}
@@ -156,6 +220,82 @@ async function AccountContent() {
             initialLocation={location ?? ""}
             initialBio={profile?.bio ?? ""}
           />
+
+          {/* Seller Consignments */}
+          <section className="space-y-4 border border-stone-200 bg-white p-6">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-100 pb-3">
+              <div>
+                <h2 className="font-serif text-2xl font-medium text-stone-950">
+                  Mes œuvres déposées
+                </h2>
+                <p className="mt-1 text-xs text-stone-500">
+                  Suivi de vos propositions soumises à la curation.
+                </p>
+              </div>
+              <Link
+                href="/sell"
+                className="bg-stone-950 px-4 py-2 text-xs font-medium text-stone-50 transition-colors hover:bg-stone-800"
+              >
+                + Proposer une œuvre
+              </Link>
+            </div>
+
+            {consignments.length === 0 ? (
+              <p className="py-2 text-sm text-stone-600">
+                Vous n&apos;avez pas encore proposé d&apos;œuvre à la vente.
+              </p>
+            ) : (
+              <ul className="divide-y divide-stone-100">
+                {consignments.map((item) => {
+                  const badge = CONSIGNMENT_BADGES[item.status] ?? {
+                    label: item.status,
+                    classes: "bg-stone-100 text-stone-700",
+                  };
+                  const isPublic =
+                    item.status === "approved" ||
+                    item.status === "active" ||
+                    item.status === "sold";
+
+                  return (
+                    <li key={item.id} className="space-y-2 py-4 first:pt-1 last:pb-1">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 font-mono text-[10px] ${badge.classes}`}
+                        >
+                          {badge.label}
+                        </span>
+                        <span className="font-mono text-xs text-stone-500">
+                          Est. {formatEuro(item.estimate_low_eur)} –{" "}
+                          {formatEuro(item.estimate_high_eur)}
+                        </span>
+                      </div>
+
+                      {isPublic ? (
+                        <Link
+                          href={`/artworks/${item.slug}`}
+                          className="block font-serif text-xl text-stone-950 hover:underline"
+                        >
+                          {item.artist_name} —{" "}
+                          <span className="italic">{item.title}</span> →
+                        </Link>
+                      ) : (
+                        <p className="font-serif text-xl text-stone-950">
+                          {item.artist_name} —{" "}
+                          <span className="italic">{item.title}</span>
+                        </p>
+                      )}
+
+                      {item.rejection_reason && (
+                        <p className="border-l-2 border-red-300 bg-red-50/70 px-3 py-2 text-xs text-red-900">
+                          Retour curatorial : {item.rejection_reason}
+                        </p>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
         </div>
 
         <aside className="space-y-4 border border-stone-200 bg-white p-6 lg:col-span-5">
@@ -228,10 +368,14 @@ async function AccountContent() {
   );
 }
 
-export default function AccountPage() {
+export default function AccountPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ submitted?: string }>;
+}) {
   return (
     <Suspense fallback={<AccountSkeleton />}>
-      <AccountContent />
+      <AccountContent searchParams={searchParams} />
     </Suspense>
   );
 }

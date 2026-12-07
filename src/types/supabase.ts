@@ -36,6 +36,7 @@ export type Database = {
           medium: string;
           origin_country: string;
           provenance: string;
+          rejection_reason: string | null;
           reserve_price_eur: number | null;
           school_movement: string | null;
           seller_id: string | null;
@@ -70,6 +71,7 @@ export type Database = {
           medium: string;
           origin_country: string;
           provenance: string;
+          rejection_reason?: string | null;
           reserve_price_eur?: number | null;
           school_movement?: string | null;
           seller_id?: string | null;
@@ -103,6 +105,7 @@ export type Database = {
           medium?: string;
           origin_country?: string;
           provenance?: string;
+          rejection_reason?: string | null;
           reserve_price_eur?: number | null;
           school_movement?: string | null;
           seller_id?: string | null;

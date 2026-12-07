@@ -10,6 +10,7 @@ interface HeaderAuthNavProps {
 
 export function HeaderAuthNav({ supabaseConfigured }: HeaderAuthNavProps) {
   const [displayName, setDisplayName] = useState<string | null>(null);
+  const [role, setRole] = useState<string>("collector");
   const [isSignedIn, setIsSignedIn] = useState(false);
   const [loaded, setLoaded] = useState(!supabaseConfigured);
 
@@ -31,6 +32,7 @@ export function HeaderAuthNav({ supabaseConfigured }: HeaderAuthNavProps) {
       if (!user) {
         setIsSignedIn(false);
         setDisplayName(null);
+        setRole("collector");
         setLoaded(true);
         return;
       }
@@ -39,7 +41,7 @@ export function HeaderAuthNav({ supabaseConfigured }: HeaderAuthNavProps) {
 
       const { data: profile } = await supabase
         .from("profiles")
-        .select("display_name")
+        .select("display_name, role")
         .eq("id", user.id)
         .maybeSingle();
 
@@ -52,6 +54,7 @@ export function HeaderAuthNav({ supabaseConfigured }: HeaderAuthNavProps) {
             user.email?.split("@")[0] ??
             "Collectionneur"
         );
+        setRole(profile?.role ?? "collector");
         setLoaded(true);
       }
     }
@@ -81,16 +84,27 @@ export function HeaderAuthNav({ supabaseConfigured }: HeaderAuthNavProps) {
   }
 
   if (isSignedIn) {
+    const canCurate = role === "curator" || role === "admin";
     return (
-      <Link
-        href="/account"
-        className="inline-flex items-center gap-2 rounded-full border border-stone-900 bg-stone-950 px-3.5 py-1 text-xs font-medium text-stone-50 transition-colors hover:bg-stone-800"
-      >
-        <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-        <span className="max-w-[150px] truncate">
-          Mon espace · {displayName ?? "Collectionneur"}
-        </span>
-      </Link>
+      <div className="flex items-center gap-2.5">
+        {canCurate && (
+          <Link
+            href="/curation"
+            className="inline-flex items-center gap-1.5 rounded-full border border-amber-700/35 bg-amber-50 px-3 py-1 font-mono text-[11px] font-medium text-amber-950 transition-colors hover:border-amber-700"
+          >
+            Curation
+          </Link>
+        )}
+        <Link
+          href="/account"
+          className="inline-flex items-center gap-2 rounded-full border border-stone-900 bg-stone-950 px-3.5 py-1 text-xs font-medium text-stone-50 transition-colors hover:bg-stone-800"
+        >
+          <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+          <span className="max-w-[150px] truncate">
+            Mon espace · {displayName ?? "Collectionneur"}
+          </span>
+        </Link>
+      </div>
     );
   }
 

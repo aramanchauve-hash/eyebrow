@@ -113,6 +113,8 @@ export function ArtworkPlate({
         : "aspect-[4/3]";
 
   const primaryImage = imageUrls[0];
+  const detailImage = imageUrls[1];
+  const versoImage = imageUrls[2];
 
   if (view === "verso") {
     return (
@@ -133,22 +135,33 @@ export function ArtworkPlate({
             )}
           </div>
 
-          <div className="my-auto flex flex-col items-center justify-center gap-5 text-center">
-            <div
-              className="flex h-16 w-16 items-center justify-center rounded-full border-2 border-white/40 font-serif text-xs uppercase tracking-widest text-stone-100 shadow-inner"
-              style={{ backgroundColor: theme.waxSeal }}
-            >
-              Cachet
+          {versoImage ? (
+            <div className="relative my-3 flex-1 overflow-hidden border border-stone-400/50 bg-stone-200">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={versoImage}
+                alt={`Verso — ${title} (${artistName})`}
+                className="h-full w-full object-cover"
+              />
             </div>
-            <div className="max-w-sm border border-stone-500/40 bg-[#f6f1e6] px-4 py-3 shadow-xs">
-              <p className="font-mono text-[10px] uppercase tracking-widest text-stone-500">
-                Étiquette ancienne relevée
-              </p>
-              <p className="mt-1 font-serif text-base italic text-stone-900">
-                {theme.versoNote}
-              </p>
+          ) : (
+            <div className="my-auto flex flex-col items-center justify-center gap-5 text-center">
+              <div
+                className="flex h-16 w-16 items-center justify-center rounded-full border-2 border-white/40 font-serif text-xs uppercase tracking-widest text-stone-100 shadow-inner"
+                style={{ backgroundColor: theme.waxSeal }}
+              >
+                Cachet
+              </div>
+              <div className="max-w-sm border border-stone-500/40 bg-[#f6f1e6] px-4 py-3 shadow-xs">
+                <p className="font-mono text-[10px] uppercase tracking-widest text-stone-500">
+                  Étiquette ancienne relevée
+                </p>
+                <p className="mt-1 font-serif text-base italic text-stone-900">
+                  {theme.versoNote}
+                </p>
+              </div>
             </div>
-          </div>
+          )}
 
           <div className="flex items-center justify-between border-t border-stone-400/50 pt-3 font-mono text-[10px] text-stone-600">
             <span>{artistName}</span>
@@ -169,7 +182,14 @@ export function ArtworkPlate({
           className={`relative ${aspectClass} w-full overflow-hidden border border-stone-700/20`}
           style={{ backgroundColor: theme.canvasBg }}
         >
-          {primaryImage ? (
+          {view === "detail" && detailImage ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={detailImage}
+              alt={`Détail — ${title} (${artistName})`}
+              className="h-full w-full object-cover"
+            />
+          ) : primaryImage ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={primaryImage}

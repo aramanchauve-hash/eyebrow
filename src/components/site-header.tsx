@@ -37,8 +37,14 @@ export function SiteHeader() {
             Lots au catalogue
           </Link>
           <Link
+            href="/sell"
+            className="transition-colors hover:text-stone-950"
+          >
+            Proposer une œuvre
+          </Link>
+          <Link
             href="/#personal-shopper"
-            className="hidden transition-colors hover:text-stone-950 md:inline"
+            className="hidden transition-colors hover:text-stone-950 lg:inline"
           >
             Chasseur d&apos;œuvres
           </Link>
