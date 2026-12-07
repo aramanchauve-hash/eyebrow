@@ -7,17 +7,20 @@ export function SiteFooter() {
         <div className="space-y-1">
           <p className="font-serif text-lg text-stone-900">eyebrow</p>
           <p>
-            Enchères curatoriales entre collectionneurs · Curation, provenance
-            &amp; transmission.
+            Enchères en direct &amp; collections membres · Curation, provenance
+            vivante &amp; rachats directs.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-5 font-mono text-[11px] uppercase tracking-wider text-stone-500">
-          <Link href="/sales/de-barbizon-a-bucarest" className="hover:text-stone-900">
-            Vente N° 01
+          <Link href="/#lots" className="hover:text-stone-900">
+            Explorer
           </Link>
-          <Link href="/sales/symbolisme-europe-centrale" className="hover:text-stone-900">
-            Vente N° 02
+          <Link href="/collections" className="hover:text-stone-900">
+            Collections
+          </Link>
+          <Link href="/sell" className="hover:text-stone-900">
+            Vendre
           </Link>
           <Link href="/setup" className="hover:text-stone-900">
             Socle Supabase
