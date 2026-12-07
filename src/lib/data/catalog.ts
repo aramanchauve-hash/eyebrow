@@ -32,6 +32,7 @@ interface DbArtworkRow {
   slug: string;
   lot_number: number;
   auction_id: string | null;
+  seller_id: string | null;
   seller_label: string;
   seller_location: string;
   curator_name: string;
@@ -113,6 +114,7 @@ function mapArtworkRow(
     auctionId: row.auction_id,
     auctionSlug: parentAuction?.slug ?? "de-barbizon-a-bucarest",
     auctionTitle: parentAuction?.title ?? "Vente thématique eyebrow",
+    sellerId: row.seller_id,
     sellerLabel: row.seller_label,
     sellerLocation: row.seller_location,
     curatorName: row.curator_name,
@@ -216,7 +218,7 @@ export async function getHomeData(): Promise<{
         supabase
           .from("artworks")
           .select(
-            "id, slug, lot_number, auction_id, seller_label, seller_location, curator_name, title, artist_name, artist_dates, origin_country, school_movement, year_created, medium, dimensions, condition_report, provenance, curator_note, visual_palette, image_urls, estimate_low_eur, estimate_high_eur, starting_price_eur, reserve_price_eur, current_bid_eur, bids_count, status, ends_at"
+            "id, slug, lot_number, auction_id, seller_id, seller_label, seller_location, curator_name, title, artist_name, artist_dates, origin_country, school_movement, year_created, medium, dimensions, condition_report, provenance, curator_note, visual_palette, image_urls, estimate_low_eur, estimate_high_eur, starting_price_eur, reserve_price_eur, current_bid_eur, bids_count, status, ends_at"
           )
           .in("status", ["approved", "active", "sold"])
           .order("lot_number", { ascending: true }),

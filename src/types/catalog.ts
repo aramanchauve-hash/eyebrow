@@ -42,6 +42,7 @@ export interface ArtworkLot {
   auctionId: string | null;
   auctionSlug: string;
   auctionTitle: string;
+  sellerId?: string | null;
   sellerLabel: string;
   sellerLocation: string;
   curatorName: string;

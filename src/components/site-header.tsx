@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { HeaderAuthNav } from "@/components/header-auth-nav";
 import { getSupabaseConfigStatus } from "@/lib/supabase/config";
 
 export function SiteHeader() {
@@ -21,7 +22,7 @@ export function SiteHeader() {
 
         <nav
           aria-label="Navigation principale"
-          className="flex flex-wrap items-center gap-5 text-sm text-stone-700 sm:gap-7"
+          className="flex flex-wrap items-center gap-4 text-sm text-stone-700 sm:gap-6"
         >
           <Link
             href="/#ventes"
@@ -37,13 +38,13 @@ export function SiteHeader() {
           </Link>
           <Link
             href="/#personal-shopper"
-            className="hidden transition-colors hover:text-stone-950 sm:inline"
+            className="hidden transition-colors hover:text-stone-950 md:inline"
           >
             Chasseur d&apos;œuvres
           </Link>
           <Link
             href="/setup"
-            className="inline-flex items-center gap-2 rounded-full border border-stone-300 bg-white px-3 py-1 font-mono text-[11px] tracking-wide text-stone-700 transition-colors hover:border-stone-500 hover:text-stone-950"
+            className="hidden items-center gap-2 rounded-full border border-stone-300 bg-white px-3 py-1 font-mono text-[11px] tracking-wide text-stone-700 transition-colors hover:border-stone-500 hover:text-stone-950 sm:inline-flex"
           >
             <span
               aria-hidden="true"
@@ -55,6 +56,7 @@ export function SiteHeader() {
             />
             {configured ? "Supabase connecté" : "Configurer Supabase"}
           </Link>
+          <HeaderAuthNav supabaseConfigured={configured} />
         </nav>
       </div>
     </header>

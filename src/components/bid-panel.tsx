@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { formatClosingSchedule, formatEuro } from "@/lib/data/catalog";
 import { createClient } from "@/lib/supabase/client";
 import type { ArtworkLot, BidEntry } from "@/types/catalog";
@@ -62,6 +62,18 @@ function getServerBucketSnapshot(): null {
   return null;
 }
 
+function createFallbackBidId(prefix: string): string {
+  return `${prefix}-${Date.now()}`;
+}
+
+function computeMinNextBid(
+  currentBid: number | null,
+  startingPriceEur: number
+): number {
+  if (currentBid === null) return startingPriceEur;
+  return currentBid + Math.max(50, Math.floor(currentBid / 20));
+}
+
 export function BidPanel({
   artwork,
   initialBids,
@@ -73,6 +85,14 @@ export function BidPanel({
   const [bidsCount, setBidsCount] = useState<number>(artwork.bidsCount);
   const [bids, setBids] = useState<BidEntry[]>(initialBids);
   const [endsAt, setEndsAt] = useState<string | null>(artwork.endsAt);
+
+  const [currentUser, setCurrentUser] = useState<{
+    id: string;
+    email?: string;
+  } | null>(null);
+  const [authLoaded, setAuthLoaded] = useState(!supabaseConfigured);
+  const [realtimeConnected, setRealtimeConnected] = useState(false);
+
   const nowBucketMs = useSyncExternalStore(
     subscribeThirtySeconds,
     getClientBucketSnapshot,
@@ -81,9 +101,7 @@ export function BidPanel({
   const countdown = computeCountdownText(endsAt, nowBucketMs);
 
   const baseAmount = currentBid ?? artwork.startingPriceEur;
-  const minIncrement =
-    currentBid === null ? 0 : Math.max(50, Math.floor(currentBid / 20));
-  const minNextBid = baseAmount + minIncrement;
+  const minNextBid = computeMinNextBid(currentBid, artwork.startingPriceEur);
 
   const [bidInput, setBidInput] = useState<string>(String(minNextBid));
   const [submitting, setSubmitting] = useState(false);
@@ -91,6 +109,156 @@ export function BidPanel({
     kind: "success" | "preview" | "error";
     text: string;
   } | null>(null);
+
+  // Sync authenticated collector session
+  useEffect(() => {
+    if (!supabaseConfigured) {
+      return;
+    }
+
+    const supabase = createClient();
+    let ignore = false;
+
+    async function loadUser() {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!ignore) {
+        setCurrentUser(user ? { id: user.id, email: user.email } : null);
+        setAuthLoaded(true);
+      }
+    }
+
+    loadUser();
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!ignore) {
+        const user = session?.user ?? null;
+        setCurrentUser(user ? { id: user.id, email: user.email } : null);
+        setAuthLoaded(true);
+      }
+    });
+
+    return () => {
+      ignore = true;
+      subscription.unsubscribe();
+    };
+  }, [supabaseConfigured]);
+
+  // Subscribe to live bids & lot updates via Supabase Realtime
+  useEffect(() => {
+    if (!supabaseConfigured) {
+      return;
+    }
+
+    const supabase = createClient();
+    const channel = supabase
+      .channel(`lot-live-${artwork.id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "bids",
+          filter: `artwork_id=eq.${artwork.id}`,
+        },
+        (payload) => {
+          const row = payload.new as {
+            id?: string;
+            artwork_id?: string;
+            bidder_label?: string;
+            amount_eur?: number;
+            created_at?: string;
+          };
+
+          if (!row.id || typeof row.amount_eur !== "number") {
+            return;
+          }
+
+          const incoming: BidEntry = {
+            id: row.id,
+            artworkId: row.artwork_id ?? artwork.id,
+            bidderLabel: row.bidder_label ?? "Collectionneur",
+            amountEur: row.amount_eur,
+            createdAt: row.created_at ?? new Date().toISOString(),
+          };
+
+          setBids((prev) => {
+            if (prev.some((b) => b.id === incoming.id)) {
+              return prev;
+            }
+            const next = [incoming, ...prev];
+            next.sort((a, b) => b.amountEur - a.amountEur);
+            return next;
+          });
+
+          setCurrentBid((prev) =>
+            prev === null
+              ? incoming.amountEur
+              : Math.max(prev, incoming.amountEur)
+          );
+
+          const nextMin = computeMinNextBid(
+            incoming.amountEur,
+            artwork.startingPriceEur
+          );
+          setBidInput((prevInput) => {
+            const numericPrev = Number.parseInt(prevInput, 10);
+            if (!Number.isFinite(numericPrev) || numericPrev < nextMin) {
+              return String(nextMin);
+            }
+            return prevInput;
+          });
+        }
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "artworks",
+          filter: `id=eq.${artwork.id}`,
+        },
+        (payload) => {
+          const row = payload.new as {
+            current_bid_eur?: number | null;
+            bids_count?: number;
+            ends_at?: string | null;
+          };
+
+          if (typeof row.current_bid_eur === "number") {
+            setCurrentBid(row.current_bid_eur);
+            const nextMin = computeMinNextBid(
+              row.current_bid_eur,
+              artwork.startingPriceEur
+            );
+            setBidInput((prevInput) => {
+              const numericPrev = Number.parseInt(prevInput, 10);
+              if (!Number.isFinite(numericPrev) || numericPrev < nextMin) {
+                return String(nextMin);
+              }
+              return prevInput;
+            });
+          }
+          if (typeof row.bids_count === "number") {
+            setBidsCount(row.bids_count);
+          }
+          if (row.ends_at !== undefined) {
+            setEndsAt(row.ends_at);
+          }
+        }
+      )
+      .subscribe((status) => {
+        setRealtimeConnected(status === "SUBSCRIBED");
+      });
+
+    return () => {
+      setRealtimeConnected(false);
+      supabase.removeChannel(channel);
+    };
+  }, [artwork.id, artwork.startingPriceEur, supabaseConfigured]);
 
   function applyQuickIncrement(delta: number) {
     const nextValue = baseAmount + delta;
@@ -115,72 +283,87 @@ export function BidPanel({
     setFeedback(null);
 
     if (supabaseConfigured) {
-      try {
-        const supabase = createClient();
-        const {
-          data: { user },
-        } = await supabase.auth.getUser();
+      const supabase = createClient();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
 
-        if (user) {
-          const { data, error } = await supabase.rpc("place_bid", {
-            p_artwork_id: artwork.id,
-            p_amount_eur: parsedAmount,
-          });
-
-          if (error) {
-            setFeedback({
-              kind: "error",
-              text: error.message,
-            });
-            setSubmitting(false);
-            return;
-          }
-
-          const payload = data as {
-            bid_id?: string;
-            amount_eur?: number;
-            bidder_label?: string;
-            bids_count?: number;
-            ends_at?: string | null;
-          };
-
-          const finalAmount = payload.amount_eur ?? parsedAmount;
-          setCurrentBid(finalAmount);
-          setBidsCount(payload.bids_count ?? bidsCount + 1);
-          if (payload.ends_at) {
-            setEndsAt(payload.ends_at);
-          }
-          setBids((prev) => [
-            {
-              id: payload.bid_id ?? `bid-${Date.now()}`,
-              artworkId: artwork.id,
-              bidderLabel: payload.bidder_label ?? "Vous",
-              amountEur: finalAmount,
-              createdAt: "now",
-            },
-            ...prev,
-          ]);
-          const nextMin =
-            finalAmount + Math.max(50, Math.floor(finalAmount / 20));
-          setBidInput(String(nextMin));
-          setFeedback({
-            kind: "success",
-            text: `Enchère enregistrée à ${formatEuro(finalAmount)}.`,
-          });
-          setSubmitting(false);
-          return;
-        }
-      } catch {
-        // Fallback cleanly to interactive preview if session/RPC unavailable
+      if (!user) {
+        setFeedback({
+          kind: "error",
+          text: "Connectez-vous avec votre compte collectionneur pour placer une enchère.",
+        });
+        setSubmitting(false);
+        return;
       }
+
+      const { data, error } = await supabase.rpc("place_bid", {
+        p_artwork_id: artwork.id,
+        p_amount_eur: parsedAmount,
+      });
+
+      if (error) {
+        setFeedback({
+          kind: "error",
+          text: error.message,
+        });
+        setSubmitting(false);
+        return;
+      }
+
+      const payload = data as {
+        bid_id?: string;
+        amount_eur?: number;
+        bidder_label?: string;
+        bids_count?: number;
+        ends_at?: string | null;
+      };
+
+      const finalAmount = payload.amount_eur ?? parsedAmount;
+      const newBidId = payload.bid_id ?? createFallbackBidId("bid");
+
+      setCurrentBid(finalAmount);
+      if (typeof payload.bids_count === "number") {
+        setBidsCount(payload.bids_count);
+      }
+      if (payload.ends_at) {
+        setEndsAt(payload.ends_at);
+      }
+
+      setBids((prev) => {
+        if (prev.some((b) => b.id === newBidId)) {
+          return prev;
+        }
+        const next = [
+          {
+            id: newBidId,
+            artworkId: artwork.id,
+            bidderLabel: payload.bidder_label ?? "Vous",
+            amountEur: finalAmount,
+            createdAt: "now",
+          },
+          ...prev,
+        ];
+        next.sort((a, b) => b.amountEur - a.amountEur);
+        return next;
+      });
+
+      const nextMin = computeMinNextBid(finalAmount, artwork.startingPriceEur);
+      setBidInput(String(nextMin));
+      setFeedback({
+        kind: "success",
+        text: `Enchère enregistrée à ${formatEuro(finalAmount)}.`,
+      });
+      setSubmitting(false);
+      return;
     }
 
-    // Interactive preview bid (before auth is wired or before .env.local is connected)
+    // Local preview simulation when Supabase env vars aren't configured
     setCurrentBid(parsedAmount);
     setBidsCount((prev) => prev + 1);
     setBids((prev) => [
       {
-        id: `preview-${Date.now()}`,
+        id: createFallbackBidId("preview"),
         artworkId: artwork.id,
         bidderLabel: "Vous (mode aperçu)",
         amountEur: parsedAmount,
@@ -189,13 +372,11 @@ export function BidPanel({
       ...prev,
     ]);
 
-    const nextMin = parsedAmount + Math.max(50, Math.floor(parsedAmount / 20));
+    const nextMin = computeMinNextBid(parsedAmount, artwork.startingPriceEur);
     setBidInput(String(nextMin));
     setFeedback({
       kind: "preview",
-      text: supabaseConfigured
-        ? `Simulation locale à ${formatEuro(parsedAmount)} (connectez un compte collectionneur à l'étape Auth pour enregistrer en base).`
-        : `Simulation locale à ${formatEuro(parsedAmount)}. Reliez votre projet Supabase pour enregistrer les enchères en direct.`,
+      text: `Simulation locale à ${formatEuro(parsedAmount)}. Reliez votre projet Supabase pour enregistrer les enchères en direct.`,
     });
     setSubmitting(false);
   }
@@ -205,13 +386,27 @@ export function BidPanel({
     currentBid !== null &&
     currentBid >= artwork.reservePriceEur;
 
+  const isOwnLot =
+    Boolean(currentUser?.id) &&
+    Boolean(artwork.sellerId) &&
+    currentUser?.id === artwork.sellerId;
+
+  const loginRedirectHref = `/login?next=${encodeURIComponent(
+    `/artworks/${artwork.slug}`
+  )}`;
+
   return (
     <aside className="space-y-6 border border-stone-200 bg-white p-6 shadow-xs lg:sticky lg:top-8">
       {/* Status & Countdown */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-100 pb-4">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-emerald-900">
-          <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" />
-          Lot {String(artwork.lotNumber).padStart(2, "0")} · Enchères ouvertes
+          <span
+            className={`h-1.5 w-1.5 rounded-full bg-emerald-600 ${
+              realtimeConnected ? "animate-pulse" : ""
+            }`}
+          />
+          Lot {String(artwork.lotNumber).padStart(2, "0")} ·{" "}
+          {realtimeConnected ? "En direct" : "Enchères ouvertes"}
         </span>
         <span className="font-mono text-[11px] text-stone-600">
           {countdown ?? formatClosingSchedule(endsAt)}
@@ -253,88 +448,126 @@ export function BidPanel({
         </div>
       </div>
 
-      {/* Quick increments + Form */}
-      <form onSubmit={handleSubmit} className="space-y-4 border-t border-stone-100 pt-4">
-        <div className="space-y-2">
-          <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-stone-500">
-            Paliers rapides
+      {/* Bidding action area */}
+      {supabaseConfigured && authLoaded && !currentUser ? (
+        <div className="space-y-3 border-t border-stone-100 pt-4">
+          <p className="font-serif text-lg text-stone-950">
+            Connectez-vous pour enchérir en direct sur ce lot
           </p>
-          <div className="grid grid-cols-3 gap-2">
-            {[100, 250, 500].map((delta) => (
-              <button
-                key={delta}
-                type="button"
-                onClick={() => applyQuickIncrement(delta)}
-                className="border border-stone-300 bg-stone-50 py-2 font-mono text-xs text-stone-800 transition-colors hover:border-stone-500 hover:bg-white"
-              >
-                +{delta} €
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="space-y-1.5">
-          <label
-            htmlFor="bid-amount"
-            className="flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.18em] text-stone-500"
+          <p className="text-xs leading-relaxed text-stone-600">
+            Chaque enchère est horodatée en base et signée de façon anonyme
+            par votre ville (ex.{" "}
+            <span className="font-mono text-stone-800">
+              Collectionneur · Paris
+            </span>
+            ).
+          </p>
+          <Link
+            href={loginRedirectHref}
+            className="block w-full bg-stone-950 px-5 py-3 text-center text-sm font-medium text-stone-50 transition-colors hover:bg-stone-800"
           >
-            <span>Votre offre (EUR)</span>
-            <span>Min. {formatEuro(minNextBid)}</span>
-          </label>
-          <div className="flex gap-2">
-            <input
-              id="bid-amount"
-              type="number"
-              min={minNextBid}
-              step={50}
-              value={bidInput}
-              onChange={(e) => setBidInput(e.target.value)}
-              className="w-full border border-stone-300 bg-white px-3 py-2.5 font-mono text-sm text-stone-950 focus:border-stone-700 focus:outline-none"
-            />
-            <button
-              type="submit"
-              disabled={submitting}
-              className="shrink-0 bg-stone-950 px-5 py-2.5 text-sm font-medium text-stone-50 transition-colors hover:bg-stone-800 disabled:opacity-50"
+            Se connecter ou créer un compte →
+          </Link>
+        </div>
+      ) : isOwnLot ? (
+        <div className="border border-stone-200 bg-stone-50 p-4 text-xs leading-relaxed text-stone-700">
+          Vous êtes le collectionneur cédant de ce lot : vous ne pouvez pas
+          enchérir sur votre propre œuvre.
+        </div>
+      ) : (
+        <form
+          onSubmit={handleSubmit}
+          className="space-y-4 border-t border-stone-100 pt-4"
+        >
+          <div className="space-y-2">
+            <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-stone-500">
+              Paliers rapides
+            </p>
+            <div className="grid grid-cols-3 gap-2">
+              {[100, 250, 500].map((delta) => (
+                <button
+                  key={delta}
+                  type="button"
+                  onClick={() => applyQuickIncrement(delta)}
+                  className="border border-stone-300 bg-stone-50 py-2 font-mono text-xs text-stone-800 transition-colors hover:border-stone-500 hover:bg-white"
+                >
+                  +{delta} €
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <label
+              htmlFor="bid-amount"
+              className="flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.18em] text-stone-500"
             >
-              {submitting ? "Envoi..." : "Enchérir"}
-            </button>
-          </div>
-        </div>
-
-        {feedback && (
-          <div
-            className={`border px-3 py-2.5 text-xs leading-relaxed ${
-              feedback.kind === "error"
-                ? "border-red-200 bg-red-50 text-red-900"
-                : feedback.kind === "success"
-                  ? "border-emerald-200 bg-emerald-50 text-emerald-900"
-                  : "border-amber-200 bg-amber-50/80 text-stone-800"
-            }`}
-          >
-            <p>{feedback.text}</p>
-            {feedback.kind === "preview" && !supabaseConfigured && (
-              <Link
-                href="/setup"
-                className="mt-1 inline-block font-mono text-[11px] underline underline-offset-4"
+              <span>Votre offre (EUR)</span>
+              <span>Min. {formatEuro(minNextBid)}</span>
+            </label>
+            <div className="flex gap-2">
+              <input
+                id="bid-amount"
+                type="number"
+                min={minNextBid}
+                step={50}
+                value={bidInput}
+                onChange={(e) => setBidInput(e.target.value)}
+                className="w-full border border-stone-300 bg-white px-3 py-2.5 font-mono text-sm text-stone-950 focus:border-stone-700 focus:outline-none"
+              />
+              <button
+                type="submit"
+                disabled={submitting || (supabaseConfigured && !authLoaded)}
+                className="shrink-0 bg-stone-950 px-5 py-2.5 text-sm font-medium text-stone-50 transition-colors hover:bg-stone-800 disabled:opacity-50"
               >
-                Configurer Supabase →
-              </Link>
-            )}
+                {submitting ? "Envoi..." : "Enchérir"}
+              </button>
+            </div>
           </div>
-        )}
 
-        <p className="text-[11px] leading-relaxed text-stone-500">
-          Protection anti-sniping : toute enchère posée dans les 2 dernières
-          minutes prolonge automatiquement la clôture de 2 minutes.{" "}
-          {formatClosingSchedule(endsAt)}.
-        </p>
-      </form>
+          {feedback && (
+            <div
+              className={`border px-3 py-2.5 text-xs leading-relaxed ${
+                feedback.kind === "error"
+                  ? "border-red-200 bg-red-50 text-red-900"
+                  : feedback.kind === "success"
+                    ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+                    : "border-amber-200 bg-amber-50/80 text-stone-800"
+              }`}
+            >
+              <p>{feedback.text}</p>
+              {feedback.kind === "preview" && !supabaseConfigured && (
+                <Link
+                  href="/setup"
+                  className="mt-1 inline-block font-mono text-[11px] underline underline-offset-4"
+                >
+                  Configurer Supabase →
+                </Link>
+              )}
+            </div>
+          )}
+
+          <p className="text-[11px] leading-relaxed text-stone-500">
+            Protection anti-sniping : toute enchère posée dans les 2 dernières
+            minutes prolonge automatiquement la clôture de 2 minutes.{" "}
+            {formatClosingSchedule(endsAt)}.
+          </p>
+        </form>
+      )}
 
       {/* Bid History */}
       <div className="space-y-3 border-t border-stone-100 pt-4">
-        <h3 className="font-mono text-[10px] uppercase tracking-[0.18em] text-stone-500">
-          Historique des enchères
-        </h3>
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="font-mono text-[10px] uppercase tracking-[0.18em] text-stone-500">
+            Historique des enchères
+          </h3>
+          {realtimeConnected && (
+            <span className="font-mono text-[10px] text-emerald-700">
+              Temps réel actif
+            </span>
+          )}
+        </div>
+
         {bids.length === 0 ? (
           <p className="text-xs italic text-stone-500">
             Aucune enchère posée pour l&apos;instant — soyez le premier
