@@ -1,68 +1,62 @@
-import Image from "next/image";
-
 export default function Home() {
+  const stackChecks = [
+    { label: "Next.js (App Router) + TypeScript", ready: true },
+    { label: "Tailwind CSS prêt pour le design éditorial", ready: true },
+    { label: "Clients Supabase (navigateur & serveur)", ready: true },
+    { label: "Clés .env.local à connecter au projet Supabase partagé", ready: false },
+  ];
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+    <div className="flex min-h-full flex-1 flex-col bg-stone-50 text-stone-900">
+      <header className="border-b border-stone-200 px-6 py-5 sm:px-12">
+        <div className="mx-auto flex max-w-4xl items-baseline justify-between">
+          <span className="font-serif text-2xl tracking-tight text-stone-950">
+            eyebrow
+          </span>
+          <span className="font-mono text-xs uppercase tracking-widest text-stone-500">
+            MVP · En construction
+          </span>
+        </div>
+      </header>
+
+      <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col justify-between px-6 py-16 sm:px-12 sm:py-24">
+        <section className="max-w-2xl space-y-6">
+          <p className="font-mono text-xs uppercase tracking-[0.2em] text-stone-500">
+            Salle des ventes · Curation &amp; Collectionneurs
           </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
+          <h1 className="font-serif text-4xl leading-tight tracking-tight text-stone-950 sm:text-5xl">
+            Enchères curatoriales &amp; échanges d&apos;art entre collectionneurs.
+          </h1>
+          <p className="text-lg leading-relaxed text-stone-600">
+            Le socle technique est en place. Prochaines étapes : définir le
+            schéma de la base Supabase, maquetter les ventes thématiques et
+            construire la première fiche d&apos;œuvre.
+          </p>
+        </section>
+
+        <section className="mt-16 border-t border-stone-200 pt-10">
+          <h2 className="font-mono text-xs uppercase tracking-[0.18em] text-stone-500">
+            État du socle de départ
+          </h2>
+          <ul className="mt-4 grid gap-3 sm:grid-cols-2">
+            {stackChecks.map((item) => (
+              <li
+                key={item.label}
+                className="flex items-start gap-3 rounded-sm border border-stone-200 bg-white px-4 py-3 text-sm text-stone-800"
+              >
+                <span
+                  aria-hidden="true"
+                  className={
+                    item.ready
+                      ? "mt-0.5 inline-block h-2 w-2 shrink-0 rounded-full bg-emerald-600"
+                      : "mt-0.5 inline-block h-2 w-2 shrink-0 rounded-full bg-amber-500"
+                  }
+                />
+                <span>{item.label}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
       </main>
     </div>
   );

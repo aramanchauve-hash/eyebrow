@@ -1,0 +1,5 @@
+-- Historique du schéma Supabase partagé pour eyebrow.
+-- Règle à deux : toute modification de table (profiles, artworks, auctions, bids),
+-- politique RLS (Row Level Security) ou fonction RPC d'enchère atomique doit être
+-- ajoutée ici dans un fichier SQL numéroté (ex: 0002_create_core_tables.sql)
+-- et commitée sur Git pour que les deux postes restent synchronisés.
