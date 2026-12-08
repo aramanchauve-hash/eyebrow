@@ -9,6 +9,14 @@ function sanitizeNextPath(rawNext: string | null): string {
   return "/account";
 }
 
+function redirectToLoginWithError(request: NextRequest, message: string) {
+  const errorUrl = request.nextUrl.clone();
+  errorUrl.pathname = "/login";
+  errorUrl.search = "";
+  errorUrl.searchParams.set("error", message);
+  return NextResponse.redirect(errorUrl);
+}
+
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const code = searchParams.get("code");
@@ -25,6 +33,14 @@ export async function GET(request: NextRequest) {
 
   const supabase = await createClient();
 
+  if (!supabase) {
+    // Demonstration mode: there is no Supabase project to verify the link against.
+    return redirectToLoginWithError(
+      request,
+      "Confirmation impossible : le projet Supabase partagé n'est pas encore relié à ce poste"
+    );
+  }
+
   if (code) {
     const { error } = await supabase.auth.exchangeCodeForSession(code);
     if (!error) {
@@ -40,12 +56,8 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  const errorUrl = request.nextUrl.clone();
-  errorUrl.pathname = "/login";
-  errorUrl.search = "";
-  errorUrl.searchParams.set(
-    "error",
+  return redirectToLoginWithError(
+    request,
     "Lien de confirmation invalide ou expiré"
   );
-  return NextResponse.redirect(errorUrl);
 }

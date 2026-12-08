@@ -6,6 +6,7 @@ import {
   BuyoutOffersManager,
   type AccountBuyoutOfferItem,
 } from "@/components/buyout-offers-manager";
+import { SupabaseRequiredPage } from "@/components/supabase-required-notice";
 import { formatEuro } from "@/lib/data/catalog";
 import { createClient } from "@/lib/supabase/server";
 
@@ -93,6 +94,18 @@ async function AccountContent({
 }) {
   const { submitted } = await searchParams;
   const supabase = await createClient();
+
+  if (!supabase) {
+    return (
+      <SupabaseRequiredPage
+        eyebrow="Espace collectionneur"
+        title="Mon espace"
+        description="Profil, collection, offres de rachat, œuvres déposées et enchères en cours : cet espace se construit à partir de votre compte collectionneur."
+        feature="L'espace collectionneur"
+      />
+    );
+  }
+
   const {
     data: { user },
   } = await supabase.auth.getUser();

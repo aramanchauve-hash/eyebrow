@@ -4,10 +4,14 @@ import { createClient } from "@/lib/supabase/server";
 
 export async function POST(request: NextRequest) {
   const supabase = await createClient();
-  const { data: claimsData } = await supabase.auth.getClaims();
 
-  if (claimsData?.claims) {
-    await supabase.auth.signOut();
+  // Without a configured Supabase project there is no session to close.
+  if (supabase) {
+    const { data: claimsData } = await supabase.auth.getClaims();
+
+    if (claimsData?.claims) {
+      await supabase.auth.signOut();
+    }
   }
 
   revalidatePath("/", "layout");

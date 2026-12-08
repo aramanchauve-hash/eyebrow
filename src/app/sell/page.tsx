@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { SubmitArtworkForm } from "@/components/submit-artwork-form";
+import { SupabaseRequiredNotice } from "@/components/supabase-required-notice";
 import { createClient } from "@/lib/supabase/server";
 
 function SellSkeleton() {
@@ -13,12 +14,11 @@ function SellSkeleton() {
 }
 
 async function SellContent() {
+  // `supabase` is null while the shared Supabase project is not configured.
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = supabase ? (await supabase.auth.getUser()).data.user : null;
 
-  if (!user) {
+  if (!supabase || !user) {
     return (
       <div className="mx-auto max-w-4xl space-y-10 px-6 py-12 sm:px-10 sm:py-16">
         <header className="space-y-4 border-b border-stone-200 pb-8">
@@ -74,20 +74,27 @@ async function SellContent() {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-4 border border-stone-200 bg-white p-6">
-          <Link
-            href="/login?next=/sell"
-            className="bg-stone-950 px-6 py-3 text-sm font-medium text-stone-50 transition-colors hover:bg-stone-800"
-          >
-            Se connecter pour proposer une œuvre →
-          </Link>
-          <Link
-            href="/"
-            className="text-sm text-stone-600 underline underline-offset-4 hover:text-stone-950"
-          >
-            Retour au catalogue
-          </Link>
-        </div>
+        {supabase ? (
+          <div className="flex flex-wrap items-center gap-4 border border-stone-200 bg-white p-6">
+            <Link
+              href="/login?next=/sell"
+              className="bg-stone-950 px-6 py-3 text-sm font-medium text-stone-50 transition-colors hover:bg-stone-800"
+            >
+              Se connecter pour proposer une œuvre →
+            </Link>
+            <Link
+              href="/"
+              className="text-sm text-stone-600 underline underline-offset-4 hover:text-stone-950"
+            >
+              Retour au catalogue
+            </Link>
+          </div>
+        ) : (
+          <SupabaseRequiredNotice
+            feature="Le dépôt d'une œuvre"
+            actionLabel="Configurer Supabase pour proposer une œuvre →"
+          />
+        )}
       </div>
     );
   }
