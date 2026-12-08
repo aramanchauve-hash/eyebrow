@@ -69,6 +69,13 @@ export interface ArtworkLot {
   endsAt: string | null;
   winnerId?: string | null;
   winningBidEur?: number | null;
+  ownerId?: string | null;
+  ownerName?: string | null;
+  ownerUsername?: string | null;
+  ownerLocation?: string | null;
+  openToOffers?: boolean;
+  lastSalePriceEur?: number | null;
+  auctionRound?: number;
 }
 
 export interface BidEntry {
@@ -76,5 +83,62 @@ export interface BidEntry {
   artworkId: string;
   bidderLabel: string;
   amountEur: number;
+  auctionRound?: number;
+  createdAt: string;
+}
+
+export type OwnershipEventType =
+  | "consigned"
+  | "auction_won"
+  | "buyout_accepted"
+  | "relisted";
+
+export interface OwnershipEventEntry {
+  id: string;
+  artworkId: string;
+  eventType: OwnershipEventType;
+  fromUserId: string | null;
+  fromUserName: string | null;
+  fromUsername: string | null;
+  toUserId: string | null;
+  toUserName: string | null;
+  toUsername: string | null;
+  priceEur: number | null;
+  note: string | null;
+  createdAt: string;
+}
+
+export interface PublicCollectorProfile {
+  id: string;
+  username: string;
+  displayName: string;
+  bio: string | null;
+  location: string | null;
+  reputationScore: number;
+  role: string;
+  ownedCount: number;
+  openToOffersCount: number;
+  previewPieces: ArtworkLot[];
+}
+
+export type BuyoutOfferStatus =
+  | "pending"
+  | "countered"
+  | "accepted"
+  | "declined"
+  | "withdrawn"
+  | "expired";
+
+export interface BuyoutOfferEntry {
+  id: string;
+  artworkId: string;
+  buyerId: string;
+  sellerId: string;
+  amountEur: number;
+  counterAmountEur: number | null;
+  message: string | null;
+  ownerNote: string | null;
+  status: BuyoutOfferStatus;
+  respondedAt: string | null;
   createdAt: string;
 }

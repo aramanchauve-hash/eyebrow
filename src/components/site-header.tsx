@@ -16,7 +16,7 @@ export function SiteHeader() {
             eyebrow
           </Link>
           <span className="hidden font-mono text-[11px] uppercase tracking-[0.22em] text-stone-500 md:inline">
-            Enchères curatoriales
+            Enchères &amp; Collections
           </span>
         </div>
 
@@ -25,32 +25,32 @@ export function SiteHeader() {
           className="flex flex-wrap items-center gap-4 text-sm text-stone-700 sm:gap-6"
         >
           <Link
-            href="/#ventes"
-            className="transition-colors hover:text-stone-950"
-          >
-            Ventes thématiques
-          </Link>
-          <Link
             href="/#lots"
             className="transition-colors hover:text-stone-950"
           >
-            Lots au catalogue
+            Explorer
+          </Link>
+          <Link
+            href="/collections"
+            className="transition-colors hover:text-stone-950"
+          >
+            Collections
           </Link>
           <Link
             href="/sell"
             className="transition-colors hover:text-stone-950"
           >
-            Proposer une œuvre
+            Vendre
           </Link>
           <Link
-            href="/#personal-shopper"
+            href="/#ventes"
             className="hidden transition-colors hover:text-stone-950 lg:inline"
           >
-            Chasseur d&apos;œuvres
+            Sélections
           </Link>
           <Link
             href="/setup"
-            className="hidden items-center gap-2 rounded-full border border-stone-300 bg-white px-3 py-1 font-mono text-[11px] tracking-wide text-stone-700 transition-colors hover:border-stone-500 hover:text-stone-950 sm:inline-flex"
+            className="hidden items-center gap-2 rounded-full border border-stone-300 bg-white px-3 py-1 font-mono text-[11px] tracking-wide text-stone-700 transition-colors hover:border-stone-500 hover:text-stone-950 xl:inline-flex"
           >
             <span
               aria-hidden="true"

@@ -4,8 +4,27 @@ import { Suspense } from "react";
 import { ArtworkCard } from "@/components/artwork-card";
 import { ArtworkStage } from "@/components/artwork-stage";
 import { BidPanel } from "@/components/bid-panel";
-import { getArtworkDetail } from "@/lib/data/catalog";
+import { formatEuro, getArtworkDetail } from "@/lib/data/catalog";
 import { getSupabaseConfigStatus } from "@/lib/supabase/config";
+import type { OwnershipEventType } from "@/types/catalog";
+
+function formatEventTitle(type: OwnershipEventType): string {
+  if (type === "auction_won") return "Acquise aux enchères";
+  if (type === "buyout_accepted") return "Rachat direct entre collectionneurs";
+  if (type === "relisted") return "Remise aux enchères";
+  return "Mise en ligne sur eyebrow";
+}
+
+function formatEventDate(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return new Intl.DateTimeFormat("fr-FR", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "Europe/Paris",
+  }).format(date);
+}
 
 function ArtworkSkeleton() {
   return (
@@ -25,7 +44,8 @@ async function ArtworkContent({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const { artwork, sale, bids, siblingLots } = await getArtworkDetail(slug);
+  const { artwork, sale, bids, ownershipEvents, siblingLots } =
+    await getArtworkDetail(slug);
   const { configured } = getSupabaseConfigStatus();
 
   if (!artwork) {
@@ -58,7 +78,7 @@ async function ArtworkContent({
         </Link>
         <span>/</span>
         <span className="text-stone-900">
-          Lot {String(artwork.lotNumber).padStart(2, "0")}
+          Pièce {String(artwork.lotNumber).padStart(2, "0")}
         </span>
       </nav>
 
@@ -167,19 +187,113 @@ async function ArtworkContent({
             </ol>
           </section>
 
-          {/* Consignor / Seller card */}
+          {/* Trajectoire sur eyebrow */}
+          <section className="space-y-4 border border-stone-200 bg-white p-6">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-mono text-[11px] uppercase tracking-[0.18em] text-stone-500">
+                Trajectoire sur eyebrow
+              </h2>
+              {artwork.status === "sold" && artwork.ownerUsername && (
+                <Link
+                  href={`/u/${artwork.ownerUsername}`}
+                  className="font-mono text-[11px] text-stone-900 underline underline-offset-4"
+                >
+                  Collection @{artwork.ownerUsername} →
+                </Link>
+              )}
+            </div>
+
+            {ownershipEvents.length === 0 ? (
+              <p className="border-t border-stone-100 pt-4 text-sm text-stone-600">
+                {artwork.status === "active"
+                  ? "Première mise aux enchères sur eyebrow : le futur acquéreur ouvrira la trajectoire de cette pièce dans les collections membres."
+                  : "Conservée dans une collection membre ; les prochains échanges et rachats s'inscriront ici automatiquement."}
+              </p>
+            ) : (
+              <ol className="space-y-3 border-t border-stone-100 pt-4">
+                {ownershipEvents.map((event) => (
+                  <li
+                    key={event.id}
+                    className="flex flex-wrap items-start justify-between gap-3 border-b border-stone-100 pb-3 last:border-b-0 last:pb-0 text-sm"
+                  >
+                    <div className="space-y-0.5">
+                      <p className="font-medium text-stone-900">
+                        {formatEventTitle(event.eventType)}
+                        {event.priceEur ? ` · ${formatEuro(event.priceEur)}` : ""}
+                      </p>
+                      <p className="text-xs text-stone-600">
+                        {event.fromUsername && (
+                          <>
+                            De{" "}
+                            <Link
+                              href={`/u/${event.fromUsername}`}
+                              className="underline underline-offset-2"
+                            >
+                              @{event.fromUsername}
+                            </Link>{" "}
+                          </>
+                        )}
+                        {event.toUsername && (
+                          <>
+                            vers{" "}
+                            <Link
+                              href={`/u/${event.toUsername}`}
+                              className="font-medium text-stone-900 underline underline-offset-2"
+                            >
+                              @{event.toUsername}
+                            </Link>
+                          </>
+                        )}
+                        {!event.toUsername && event.note ? event.note : ""}
+                      </p>
+                    </div>
+                    <span className="font-mono text-[11px] text-stone-400">
+                      {formatEventDate(event.createdAt)}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </section>
+
+          {/* Current owner / Seller card */}
           <section className="flex flex-wrap items-center justify-between gap-4 border border-stone-200 bg-stone-100/60 px-6 py-4 text-sm">
             <div>
               <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-stone-500">
-                Collectionneur cédant
+                {artwork.status === "sold" && artwork.ownerUsername
+                  ? "Propriétaire actuel"
+                  : "Mise en vente par"}
               </p>
-              <p className="mt-0.5 font-medium text-stone-900">
-                {artwork.sellerLabel}
-              </p>
-              <p className="text-xs text-stone-600">{artwork.sellerLocation}</p>
+              {artwork.status === "sold" && artwork.ownerUsername ? (
+                <>
+                  <Link
+                    href={`/u/${artwork.ownerUsername}`}
+                    className="mt-0.5 inline-block font-medium text-stone-950 underline underline-offset-4"
+                  >
+                    {artwork.ownerName ?? `@${artwork.ownerUsername}`} (@
+                    {artwork.ownerUsername})
+                  </Link>
+                  <p className="text-xs text-stone-600">
+                    {artwork.ownerLocation ?? artwork.sellerLocation}
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p className="mt-0.5 font-medium text-stone-900">
+                    {artwork.sellerLabel}
+                  </p>
+                  <p className="text-xs text-stone-600">
+                    {artwork.sellerLocation}
+                  </p>
+                </>
+              )}
             </div>
             <span className="rounded-full border border-stone-300 bg-white px-3 py-1 font-mono text-[10px] uppercase tracking-wider text-stone-700">
-              Lot validé · Curation phase 1
+              {artwork.status === "sold"
+                ? artwork.openToOffers !== false
+                  ? "Collection membre · Offres ouvertes"
+                  : "Collection membre"
+                : "Pièce curatée · Enchère live"}
             </span>
           </section>
         </div>
@@ -199,7 +313,7 @@ async function ArtworkContent({
         <section className="mt-16 border-t border-stone-200 pt-12">
           <div className="mb-8 flex items-baseline justify-between gap-4">
             <h2 className="font-serif text-3xl font-medium text-stone-950">
-              Autres lots de cette vente
+              Dans la même sélection
             </h2>
             <Link
               href={`/sales/${sale?.slug ?? artwork.auctionSlug}`}

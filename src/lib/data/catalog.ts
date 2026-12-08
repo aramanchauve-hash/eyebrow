@@ -7,6 +7,9 @@ import type {
   AuctionStatus,
   BidEntry,
   CatalogMode,
+  OwnershipEventEntry,
+  OwnershipEventType,
+  PublicCollectorProfile,
   VisualPalette,
 } from "@/types/catalog";
 
@@ -59,6 +62,34 @@ interface DbArtworkRow {
   ends_at: string | null;
   winner_id: string | null;
   winning_bid_eur: number | null;
+  owner_id: string | null;
+  open_to_offers: boolean;
+  last_sale_price_eur: number | null;
+  auction_round: number;
+}
+
+interface DbProfileMiniRow {
+  id: string;
+  username: string | null;
+  display_name: string;
+  location: string | null;
+}
+
+interface DbPublicProfileRow extends DbProfileMiniRow {
+  bio: string | null;
+  reputation_score: number;
+  role: string;
+}
+
+interface DbOwnershipEventRow {
+  id: string;
+  artwork_id: string;
+  event_type: string;
+  from_user_id: string | null;
+  to_user_id: string | null;
+  price_eur: number | null;
+  note: string | null;
+  created_at: string;
 }
 
 interface DbBidRow {
@@ -66,6 +97,7 @@ interface DbBidRow {
   artwork_id: string;
   bidder_label: string;
   amount_eur: number;
+  auction_round?: number;
   created_at: string;
 }
 
@@ -106,9 +138,11 @@ function mapAuctionRow(row: DbAuctionRow): AuctionSale {
 
 function mapArtworkRow(
   row: DbArtworkRow,
-  auctionLookup: Map<string, AuctionSale>
+  auctionLookup: Map<string, AuctionSale>,
+  ownerLookup: Map<string, DbProfileMiniRow>
 ): ArtworkLot {
   const parentAuction = row.auction_id ? auctionLookup.get(row.auction_id) : undefined;
+  const owner = row.owner_id ? ownerLookup.get(row.owner_id) : undefined;
   return {
     id: row.id,
     slug: row.slug,
@@ -143,6 +177,13 @@ function mapArtworkRow(
     endsAt: row.ends_at,
     winnerId: row.winner_id,
     winningBidEur: row.winning_bid_eur,
+    ownerId: row.owner_id,
+    ownerName: owner?.display_name ?? null,
+    ownerUsername: owner?.username ?? null,
+    ownerLocation: owner?.location ?? null,
+    openToOffers: row.open_to_offers,
+    lastSalePriceEur: row.last_sale_price_eur ?? row.winning_bid_eur,
+    auctionRound: row.auction_round ?? 1,
   };
 }
 
@@ -152,6 +193,7 @@ function mapBidRow(row: DbBidRow): BidEntry {
     artworkId: row.artwork_id,
     bidderLabel: row.bidder_label,
     amountEur: row.amount_eur,
+    auctionRound: row.auction_round ?? 1,
     createdAt: row.created_at,
   };
 }
@@ -222,7 +264,7 @@ export async function getHomeData(): Promise<{
         supabase
           .from("artworks")
           .select(
-            "id, slug, lot_number, auction_id, seller_id, seller_label, seller_location, curator_name, title, artist_name, artist_dates, origin_country, school_movement, year_created, medium, dimensions, condition_report, provenance, curator_note, visual_palette, image_urls, estimate_low_eur, estimate_high_eur, starting_price_eur, reserve_price_eur, current_bid_eur, bids_count, status, ends_at, winner_id, winning_bid_eur"
+            "id, slug, lot_number, auction_id, seller_id, seller_label, seller_location, curator_name, title, artist_name, artist_dates, origin_country, school_movement, year_created, medium, dimensions, condition_report, provenance, curator_note, visual_palette, image_urls, estimate_low_eur, estimate_high_eur, starting_price_eur, reserve_price_eur, current_bid_eur, bids_count, status, ends_at, winner_id, winning_bid_eur, owner_id, open_to_offers, last_sale_price_eur, auction_round"
           )
           .in("status", ["approved", "active", "sold", "unsold"])
           .order("lot_number", { ascending: true }),
@@ -242,10 +284,33 @@ export async function getHomeData(): Promise<{
       };
     }
 
+    const dbArtworks = artworksData as DbArtworkRow[];
+    const ownerIds = Array.from(
+      new Set(
+        dbArtworks
+          .map((row) => row.owner_id)
+          .filter((id): id is string => Boolean(id))
+      )
+    );
+
+    const ownerLookup = new Map<string, DbProfileMiniRow>();
+    if (ownerIds.length > 0) {
+      const { data: ownersData } = await supabase
+        .from("profiles")
+        .select("id, username, display_name, location")
+        .in("id", ownerIds);
+
+      if (ownersData) {
+        for (const profile of ownersData as DbProfileMiniRow[]) {
+          ownerLookup.set(profile.id, profile);
+        }
+      }
+    }
+
     const auctions = (auctionsData as DbAuctionRow[]).map(mapAuctionRow);
     const auctionLookup = new Map(auctions.map((a) => [a.id, a]));
-    const artworks = (artworksData as DbArtworkRow[]).map((row) =>
-      mapArtworkRow(row, auctionLookup)
+    const artworks = dbArtworks.map((row) =>
+      mapArtworkRow(row, auctionLookup, ownerLookup)
     );
 
     return {
@@ -286,6 +351,7 @@ export async function getArtworkDetail(slug: string): Promise<{
   artwork: ArtworkLot | null;
   sale: AuctionSale | null;
   bids: BidEntry[];
+  ownershipEvents: OwnershipEventEntry[];
   siblingLots: ArtworkLot[];
 }> {
   const { mode, auctions, artworks } = await getHomeData();
@@ -297,6 +363,7 @@ export async function getArtworkDetail(slug: string): Promise<{
       artwork: null,
       sale: null,
       bids: [],
+      ownershipEvents: [],
       siblingLots: [],
     };
   }
@@ -316,23 +383,81 @@ export async function getArtworkDetail(slug: string): Promise<{
     .slice(0, 3);
 
   let bids: BidEntry[] = SEED_BIDS[artwork.id] ?? [];
+  let ownershipEvents: OwnershipEventEntry[] = [];
 
   if (mode === "supabase") {
     const supabase = createPublicClient();
     if (supabase) {
       try {
-        const { data: bidsData, error } = await supabase
-          .from("bids")
-          .select("id, artwork_id, bidder_label, amount_eur, created_at")
-          .eq("artwork_id", artwork.id)
-          .order("amount_eur", { ascending: false })
-          .limit(20);
+        const [{ data: bidsData, error: bidsErr }, { data: eventsData, error: eventsErr }] =
+          await Promise.all([
+            supabase
+              .from("bids")
+              .select("id, artwork_id, bidder_label, amount_eur, auction_round, created_at")
+              .eq("artwork_id", artwork.id)
+              .eq("auction_round", artwork.auctionRound ?? 1)
+              .order("amount_eur", { ascending: false })
+              .limit(20),
+            supabase
+              .from("ownership_events")
+              .select("id, artwork_id, event_type, from_user_id, to_user_id, price_eur, note, created_at")
+              .eq("artwork_id", artwork.id)
+              .order("created_at", { ascending: false })
+              .limit(20),
+          ]);
 
-        if (!error && bidsData) {
+        if (!bidsErr && bidsData) {
           bids = (bidsData as DbBidRow[]).map(mapBidRow);
         }
+
+        if (!eventsErr && eventsData && eventsData.length > 0) {
+          const rawEvents = eventsData as DbOwnershipEventRow[];
+          const actorIds = Array.from(
+            new Set(
+              rawEvents
+                .flatMap((event) => [event.from_user_id, event.to_user_id])
+                .filter((id): id is string => Boolean(id))
+            )
+          );
+
+          const actorLookup = new Map<string, DbProfileMiniRow>();
+          if (actorIds.length > 0) {
+            const { data: actorProfiles } = await supabase
+              .from("profiles")
+              .select("id, username, display_name, location")
+              .in("id", actorIds);
+            if (actorProfiles) {
+              for (const actor of actorProfiles as DbProfileMiniRow[]) {
+                actorLookup.set(actor.id, actor);
+              }
+            }
+          }
+
+          ownershipEvents = rawEvents.map((event) => {
+            const fromActor = event.from_user_id
+              ? actorLookup.get(event.from_user_id)
+              : undefined;
+            const toActor = event.to_user_id
+              ? actorLookup.get(event.to_user_id)
+              : undefined;
+            return {
+              id: event.id,
+              artworkId: event.artwork_id,
+              eventType: event.event_type as OwnershipEventType,
+              fromUserId: event.from_user_id,
+              fromUserName: fromActor?.display_name ?? null,
+              fromUsername: fromActor?.username ?? null,
+              toUserId: event.to_user_id,
+              toUserName: toActor?.display_name ?? null,
+              toUsername: toActor?.username ?? null,
+              priceEur: event.price_eur,
+              note: event.note,
+              createdAt: event.created_at,
+            };
+          });
+        }
       } catch {
-        // Keep fallback bids if query fails
+        // Keep fallback bids/events if query fails
       }
     }
   }
@@ -342,6 +467,160 @@ export async function getArtworkDetail(slug: string): Promise<{
     artwork,
     sale,
     bids,
+    ownershipEvents,
     siblingLots,
   };
+}
+
+export async function getCollectionsDirectory(): Promise<{
+  mode: CatalogMode;
+  collectors: PublicCollectorProfile[];
+  openOfferPieces: ArtworkLot[];
+}> {
+  const { mode, artworks } = await getHomeData();
+  const ownedPieces = artworks.filter(
+    (lot) => lot.status === "sold" && Boolean(lot.ownerId)
+  );
+  const openOfferPieces = ownedPieces.filter(
+    (lot) => lot.openToOffers !== false
+  );
+
+  if (mode !== "supabase") {
+    return {
+      mode,
+      collectors: [],
+      openOfferPieces,
+    };
+  }
+
+  const supabase = createPublicClient();
+  if (!supabase) {
+    return {
+      mode,
+      collectors: [],
+      openOfferPieces,
+    };
+  }
+
+  try {
+    const { data: profilesData, error } = await supabase
+      .from("profiles")
+      .select("id, username, display_name, bio, location, reputation_score, role")
+      .order("reputation_score", { ascending: false })
+      .order("created_at", { ascending: true });
+
+    if (error || !profilesData) {
+      return { mode, collectors: [], openOfferPieces };
+    }
+
+    const collectors: PublicCollectorProfile[] = (
+      profilesData as DbPublicProfileRow[]
+    )
+      .filter((profile) => Boolean(profile.username))
+      .map((profile) => {
+        const pieces = ownedPieces.filter((lot) => lot.ownerId === profile.id);
+        return {
+          id: profile.id,
+          username: profile.username as string,
+          displayName: profile.display_name,
+          bio: profile.bio,
+          location: profile.location,
+          reputationScore: profile.reputation_score,
+          role: profile.role,
+          ownedCount: pieces.length,
+          openToOffersCount: pieces.filter((lot) => lot.openToOffers !== false)
+            .length,
+          previewPieces: pieces.slice(0, 3),
+        };
+      });
+
+    return {
+      mode,
+      collectors,
+      openOfferPieces,
+    };
+  } catch {
+    return { mode, collectors: [], openOfferPieces };
+  }
+}
+
+export async function getPublicProfileByHandle(handle: string): Promise<{
+  mode: CatalogMode;
+  profile: PublicCollectorProfile | null;
+  ownedPieces: ArtworkLot[];
+  activeListings: ArtworkLot[];
+}> {
+  const { mode, artworks } = await getHomeData();
+  if (mode !== "supabase") {
+    return {
+      mode,
+      profile: null,
+      ownedPieces: [],
+      activeListings: [],
+    };
+  }
+
+  const supabase = createPublicClient();
+  if (!supabase) {
+    return {
+      mode,
+      profile: null,
+      ownedPieces: [],
+      activeListings: [],
+    };
+  }
+
+  try {
+    const cleanHandle = decodeURIComponent(handle).trim().toLowerCase();
+    const { data: profileRow, error } = await supabase
+      .from("profiles")
+      .select("id, username, display_name, bio, location, reputation_score, role")
+      .eq("username", cleanHandle)
+      .maybeSingle();
+
+    if (error || !profileRow) {
+      return {
+        mode,
+        profile: null,
+        ownedPieces: [],
+        activeListings: [],
+      };
+    }
+
+    const row = profileRow as DbPublicProfileRow;
+    const ownedPieces = artworks.filter(
+      (lot) => lot.status === "sold" && lot.ownerId === row.id
+    );
+    const activeListings = artworks.filter(
+      (lot) => lot.status === "active" && lot.sellerId === row.id
+    );
+
+    const profile: PublicCollectorProfile = {
+      id: row.id,
+      username: row.username ?? cleanHandle,
+      displayName: row.display_name,
+      bio: row.bio,
+      location: row.location,
+      reputationScore: row.reputation_score,
+      role: row.role,
+      ownedCount: ownedPieces.length,
+      openToOffersCount: ownedPieces.filter((lot) => lot.openToOffers !== false)
+        .length,
+      previewPieces: ownedPieces.slice(0, 3),
+    };
+
+    return {
+      mode,
+      profile,
+      ownedPieces,
+      activeListings,
+    };
+  } catch {
+    return {
+      mode,
+      profile: null,
+      ownedPieces: [],
+      activeListings: [],
+    };
+  }
 }
