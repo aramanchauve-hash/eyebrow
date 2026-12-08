@@ -15,6 +15,8 @@ import {
   CurationTeamManager,
   type TeamMemberRow,
 } from "@/components/curation-team-manager";
+import { SupabaseRequiredNotice } from "@/components/supabase-required-notice";
+import { getSupabaseConfigStatus } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/server";
 
 function CurationSkeleton() {
@@ -27,6 +29,18 @@ function CurationSkeleton() {
 }
 
 async function CurationContent() {
+  const { configured } = getSupabaseConfigStatus();
+  if (!configured) {
+    return (
+      <SupabaseRequiredNotice
+        kicker="Double étage curatorial"
+        title="Salle de curation"
+        description="Validation des dépôts en attente, programmation et clôture des ventes thématiques, accréditations curatoriales."
+        message="La salle de curation s'appuie sur le projet Supabase partagé, qui n'est pas encore relié sur ce poste."
+      />
+    );
+  }
+
   const supabase = await createClient();
   const {
     data: { user },

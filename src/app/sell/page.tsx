@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { SubmitArtworkForm } from "@/components/submit-artwork-form";
+import { SupabaseSetupCallout } from "@/components/supabase-required-notice";
+import { getSupabaseConfigStatus } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/server";
 
 function SellSkeleton() {
@@ -12,68 +14,71 @@ function SellSkeleton() {
   );
 }
 
-async function SellContent() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+/**
+ * Public presentation of the consignment workflow, shown to signed-out
+ * visitors and, without sign-in link, when Supabase is not configured.
+ */
+function SellIntroduction({
+  supabaseConfigured,
+}: {
+  supabaseConfigured: boolean;
+}) {
+  return (
+    <div className="mx-auto max-w-4xl space-y-10 px-6 py-12 sm:px-10 sm:py-16">
+      <header className="space-y-4 border-b border-stone-200 pb-8">
+        <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-stone-500">
+          Dépôt entre collectionneurs
+        </p>
+        <h1 className="font-serif text-4xl font-medium leading-tight text-stone-950 sm:text-5xl">
+          Proposer une œuvre à la curation
+        </h1>
+        <p className="max-w-2xl text-base leading-relaxed text-stone-600">
+          Chaque lot présenté sur eyebrow est examiné pour son intérêt
+          curatorial, son état de conservation et la lisibilité de sa
+          provenance avant d&apos;entrer dans une vente thématique.
+        </p>
+      </header>
 
-  if (!user) {
-    return (
-      <div className="mx-auto max-w-4xl space-y-10 px-6 py-12 sm:px-10 sm:py-16">
-        <header className="space-y-4 border-b border-stone-200 pb-8">
-          <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-stone-500">
-            Dépôt entre collectionneurs
+      <div className="grid gap-6 sm:grid-cols-3">
+        <div className="border border-stone-200 bg-white p-6">
+          <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-stone-400">
+            Étape 01
           </p>
-          <h1 className="font-serif text-4xl font-medium leading-tight text-stone-950 sm:text-5xl">
-            Proposer une œuvre à la curation
-          </h1>
-          <p className="max-w-2xl text-base leading-relaxed text-stone-600">
-            Chaque lot présenté sur eyebrow est examiné pour son intérêt
-            curatorial, son état de conservation et la lisibilité de sa
-            provenance avant d&apos;entrer dans une vente thématique.
+          <h2 className="mt-2 font-serif text-xl font-medium text-stone-950">
+            Photos recto, détail &amp; verso
+          </h2>
+          <p className="mt-2 text-xs leading-relaxed text-stone-600">
+            Déposez vos clichés et renseignez la provenance ainsi que les
+            marques anciennes visibles au dos.
           </p>
-        </header>
-
-        <div className="grid gap-6 sm:grid-cols-3">
-          <div className="border border-stone-200 bg-white p-6">
-            <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-stone-400">
-              Étape 01
-            </p>
-            <h2 className="mt-2 font-serif text-xl font-medium text-stone-950">
-              Photos recto, détail &amp; verso
-            </h2>
-            <p className="mt-2 text-xs leading-relaxed text-stone-600">
-              Déposez vos clichés et renseignez la provenance ainsi que les
-              marques anciennes visibles au dos.
-            </p>
-          </div>
-          <div className="border border-stone-200 bg-white p-6">
-            <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-stone-400">
-              Étape 02
-            </p>
-            <h2 className="mt-2 font-serif text-xl font-medium text-stone-950">
-              Lecture curatoriale
-            </h2>
-            <p className="mt-2 text-xs leading-relaxed text-stone-600">
-              Un curateur relit le dossier, rédige ou affine la note d&apos;atelier
-              et rattache la pièce à la vente thématique adaptée.
-            </p>
-          </div>
-          <div className="border border-stone-200 bg-white p-6">
-            <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-stone-400">
-              Étape 03
-            </p>
-            <h2 className="mt-2 font-serif text-xl font-medium text-stone-950">
-              Mise aux enchères &amp; réputation
-            </h2>
-            <p className="mt-2 text-xs leading-relaxed text-stone-600">
-              Dès la validation d&apos;un lot, votre profil reçoit +10 points de
-              réputation vers l&apos;accréditation curatoriale.
-            </p>
-          </div>
         </div>
+        <div className="border border-stone-200 bg-white p-6">
+          <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-stone-400">
+            Étape 02
+          </p>
+          <h2 className="mt-2 font-serif text-xl font-medium text-stone-950">
+            Lecture curatoriale
+          </h2>
+          <p className="mt-2 text-xs leading-relaxed text-stone-600">
+            Un curateur relit le dossier, rédige ou affine la note d&apos;atelier
+            et rattache la pièce à la vente thématique adaptée.
+          </p>
+        </div>
+        <div className="border border-stone-200 bg-white p-6">
+          <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-stone-400">
+            Étape 03
+          </p>
+          <h2 className="mt-2 font-serif text-xl font-medium text-stone-950">
+            Mise aux enchères &amp; réputation
+          </h2>
+          <p className="mt-2 text-xs leading-relaxed text-stone-600">
+            Dès la validation d&apos;un lot, votre profil reçoit +10 points de
+            réputation vers l&apos;accréditation curatoriale.
+          </p>
+        </div>
+      </div>
 
+      {supabaseConfigured ? (
         <div className="flex flex-wrap items-center gap-4 border border-stone-200 bg-white p-6">
           <Link
             href="/login?next=/sell"
@@ -88,8 +93,26 @@ async function SellContent() {
             Retour au catalogue
           </Link>
         </div>
-      </div>
-    );
+      ) : (
+        <SupabaseSetupCallout message="Le dépôt d'une œuvre s'appuie sur le projet Supabase partagé, qui n'est pas encore relié sur ce poste." />
+      )}
+    </div>
+  );
+}
+
+async function SellContent() {
+  const { configured } = getSupabaseConfigStatus();
+  if (!configured) {
+    return <SellIntroduction supabaseConfigured={false} />;
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return <SellIntroduction supabaseConfigured />;
   }
 
   const [{ data: profile }, { data: auctionsData }] = await Promise.all([

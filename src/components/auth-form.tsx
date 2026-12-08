@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
+import { SupabaseSetupCallout } from "@/components/supabase-required-notice";
 import { createClient } from "@/lib/supabase/client";
 
 type AuthMode = "login" | "signup";
@@ -14,7 +15,11 @@ function sanitizeNextPath(rawNext: string | null): string {
   return "/account";
 }
 
-export function AuthForm() {
+interface AuthFormProps {
+  supabaseConfigured: boolean;
+}
+
+export function AuthForm({ supabaseConfigured }: AuthFormProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const safeNext = sanitizeNextPath(searchParams.get("next"));
@@ -32,6 +37,12 @@ export function AuthForm() {
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
+
+    // Without Supabase keys the browser client cannot be created at all.
+    if (!supabaseConfigured) {
+      return;
+    }
+
     setSubmitting(true);
     setErrorMsg(null);
     setConfirmationSent(null);
@@ -150,6 +161,13 @@ export function AuthForm() {
         </div>
       ) : (
         <form onSubmit={handleSubmit} className="mt-6 space-y-5">
+          {!supabaseConfigured && (
+            <SupabaseSetupCallout
+              hideCatalogLink
+              message="La connexion et la création de compte s'appuient sur le projet Supabase partagé, qui n'est pas encore relié sur ce poste."
+            />
+          )}
+
           {mode === "signup" && (
             <>
               <div className="space-y-1.5">
@@ -246,7 +264,7 @@ export function AuthForm() {
 
           <button
             type="submit"
-            disabled={submitting}
+            disabled={submitting || !supabaseConfigured}
             className="w-full bg-stone-950 px-5 py-3 text-sm font-medium text-stone-50 transition-colors hover:bg-stone-800 disabled:opacity-50"
           >
             {submitting

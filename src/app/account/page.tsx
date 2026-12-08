@@ -2,7 +2,9 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { AccountProfileForm } from "@/components/account-profile-form";
+import { SupabaseRequiredNotice } from "@/components/supabase-required-notice";
 import { formatEuro } from "@/lib/data/catalog";
+import { getSupabaseConfigStatus } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/server";
 
 interface JoinedBidRow {
@@ -70,6 +72,18 @@ async function AccountContent({
 }: {
   searchParams: Promise<{ submitted?: string }>;
 }) {
+  const { configured } = getSupabaseConfigStatus();
+  if (!configured) {
+    return (
+      <SupabaseRequiredNotice
+        kicker="Espace collectionneur"
+        title="Mon espace"
+        description="Profil, enchères en cours, œuvres déposées et adjudications remportées sont réunis ici une fois votre compte ouvert."
+        message="Les comptes de collectionneurs s'appuient sur le projet Supabase partagé, qui n'est pas encore relié sur ce poste."
+      />
+    );
+  }
+
   const { submitted } = await searchParams;
   const supabase = await createClient();
   const {
