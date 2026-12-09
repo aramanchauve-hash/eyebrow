@@ -2,7 +2,7 @@
 
 import { useId, useMemo, useState } from "react";
 import { ArtworkCard } from "@/components/artwork-card";
-import { isReferenceLot } from "@/lib/data/catalog";
+import { hasCataloguePrice, isReferenceLot } from "@/lib/data/catalog";
 import { isLotAwaitingResult } from "@/lib/lot-expiry";
 import { useClock } from "@/lib/use-clock";
 import type { ArtworkLot } from "@/types/catalog";
@@ -76,17 +76,12 @@ export function DiscoveryFeed({ artworks }: DiscoveryFeedProps) {
 
     const sorted = [...base];
     sorted.sort((a, b) => {
-      if (sortBy === "price_asc") {
-        const referenceOrder = Number(isReferenceLot(a)) - Number(isReferenceLot(b));
-        if (referenceOrder) return referenceOrder;
-        if (isReferenceLot(a)) return a.lotNumber - b.lotNumber;
-        return effectivePrice(a) - effectivePrice(b);
-      }
-      if (sortBy === "price_desc") {
-        const referenceOrder = Number(isReferenceLot(a)) - Number(isReferenceLot(b));
-        if (referenceOrder) return referenceOrder;
-        if (isReferenceLot(a)) return a.lotNumber - b.lotNumber;
-        return effectivePrice(b) - effectivePrice(a);
+      if (sortBy === "price_asc" || sortBy === "price_desc") {
+        const priceOrder = Number(hasCataloguePrice(b)) - Number(hasCataloguePrice(a));
+        if (priceOrder) return priceOrder;
+        if (!hasCataloguePrice(a)) return a.lotNumber - b.lotNumber;
+        const direction = sortBy === "price_asc" ? 1 : -1;
+        return direction * (effectivePrice(a) - effectivePrice(b));
       }
       if (sortBy === "popular") {
         return b.bidsCount - a.bidsCount || a.lotNumber - b.lotNumber;

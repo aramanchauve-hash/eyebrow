@@ -1,0 +1,91 @@
+[
+  {
+    "slug": "arne-jacobsen-series-7-3107",
+    "title": "Series 7 Dining Chair, Model 3107",
+    "designer": "Arne Jacobsen",
+    "country": "Denmark",
+    "designYear": "1955",
+    "materials": "Pressure-moulded veneer shell on tubular steel legs",
+    "dimensions": "82 cm high × 50 cm wide × 52 cm deep (standard 46 cm seat)",
+    "note": "Nine layers of veneer curve into a single seat and back. The narrow waist and four slender legs give this stackable chair its familiar silhouette.",
+    "sourceName": "Fritz Hansen",
+    "sourceUrl": "https://fritzhansen.com/products/series-7-3107-chair-3107cle-46-fn-ln",
+    "imageUrls": [
+      "/furniture/arne-jacobsen-series-7-3107.jpg"
+    ],
+    "photo": {
+      "author": "Robert Scarth",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Model_3107_Chair_red.jpg",
+      "license": "CC BY-SA 2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0/"
+    }
+  },
+  {
+    "slug": "poul-kjaerholm-pk61",
+    "title": "PK61 Glass Coffee Table",
+    "designer": "Poul Kjærholm",
+    "country": "Denmark",
+    "designYear": "1956",
+    "materials": "Glass top and four brushed stainless-steel base sections",
+    "dimensions": "32 cm high × 80 cm wide × 80 cm deep (glass model)",
+    "note": "The square glass top reveals how the four steel sections meet beneath it. Kjærholm designed the low table as a companion to his PK22 lounge chair.",
+    "sourceName": "Fritz Hansen",
+    "sourceUrl": "https://fritzhansen.com/products/pk61-coffee-table-glass-pk61gl",
+    "imageUrls": []
+  },
+  {
+    "slug": "kajsa-nisse-strinning-string-shelving",
+    "title": "String Wall Shelving System",
+    "designer": "Kajsa and Nisse Strinning",
+    "country": "Sweden",
+    "designYear": "1949",
+    "materials": "Wire side panels with adjustable wood or metal shelves",
+    "dimensions": "Width and height depend on the number of bays and the panel sizes",
+    "note": "The wire sides double as a ladder of supports. Shelves can move up or down a rung, and an extra panel adds another bay. We’re seeking a wall-mounted configuration with wire sides.",
+    "sourceName": "String Furniture",
+    "sourceUrl": "https://www.stringfurniture.com/en/series/system",
+    "imageUrls": [
+      "/furniture/kajsa-nisse-strinning-string-shelving.jpg"
+    ],
+    "photo": {
+      "author": "Entheta",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Stringhylla.jpg",
+      "license": "CC BY-SA 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/"
+    }
+  },
+  {
+    "slug": "josef-frank-cabinet-2192",
+    "title": "Cabinet 2192",
+    "designer": "Josef Frank",
+    "country": "Sweden",
+    "designYear": "1954",
+    "materials": "Lacquered exterior, mahogany interior and brass hinges",
+    "dimensions": "125 cm high × 80 cm wide × 38 cm deep",
+    "note": "Frank designed this cabinet for Svenskt Tenn. Its unevenly ribbed doors earned it the nickname “Corrugated Paper Cabinet”. Look closely at the brass hinges and you’ll see small acorn finials.",
+    "sourceName": "Svenskt Tenn",
+    "sourceUrl": "https://www.svenskttenn.com/us/en/range/furniture/cupboards-cabinets-sideboards/cabinet-2192/100244/",
+    "imageUrls": []
+  },
+  {
+    "slug": "terje-ekstrom-ekstrem",
+    "title": "Ekstrem Lounge Chair",
+    "designer": "Terje Ekstrøm",
+    "country": "Norway",
+    "designYear": "1984",
+    "materials": "Steel frame wrapped in polyurethane foam and upholstered in fabric",
+    "dimensions": "79 cm high × 72 cm wide × 70 cm deep (seat height 43 cm)",
+    "note": "Padded tubes form the seat, arms and back around open spaces. Ekstrøm’s unconventional frame lets the sitter face forward or turn sideways.",
+    "sourceName": "Varier",
+    "sourceUrl": "https://www.varierfurniture.com/en/ekstrem/37001010331",
+    "imageUrls": [
+      "/furniture/terje-ekstrom-ekstrem.jpg"
+    ],
+    "photo": {
+      "author": "Tokumeigakarinoaoshima",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Ekstrem_by_Terje_Ekstr%C3%B8m.jpg",
+      "license": "CC0 1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+    }
+  }
+]

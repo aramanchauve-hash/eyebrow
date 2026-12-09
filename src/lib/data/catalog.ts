@@ -174,6 +174,14 @@ export function isReferenceLot(lot: ArtworkLot): boolean {
     && translateSystemLabel(lot.sellerLabel) === "Reference entry · No consignment";
 }
 
+export function isSeekingConsignment(lot: ArtworkLot): boolean {
+  return lot.status === "approved" && lot.sellerId === null && lot.sellerLabel === "Seeking consignment";
+}
+
+export function hasCataloguePrice(lot: ArtworkLot): boolean {
+  return !isReferenceLot(lot) && !isSeekingConsignment(lot);
+}
+
 const euroFormatter = new Intl.NumberFormat("en-GB", {
   style: "currency",
   currency: "EUR",
