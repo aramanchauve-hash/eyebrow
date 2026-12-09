@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useMemo, useRef, useState } from "react";
 import { ArtworkCard } from "@/components/artwork-card";
-import { isReferenceLot } from "@/lib/data/catalog";
+import { hasCataloguePrice, isReferenceLot, isSeekingConsignment } from "@/lib/data/catalog";
 import { getLotCategoryLabel, LOT_CATEGORIES, type LotCategory } from "@/lib/lot-categories";
 import { isLotAwaitingResult } from "@/lib/lot-expiry";
 import { useClock } from "@/lib/use-clock";
@@ -35,9 +35,9 @@ export function LotsBrowser({ lots, demo }: { lots: ArtworkLot[]; demo: boolean 
     ).sort((a, b) => {
       if (sortBy === "bids") return b.bidsCount - a.bidsCount || a.lotNumber - b.lotNumber;
       if (sortBy === "estimate-asc" || sortBy === "estimate-desc") {
-        const referenceOrder = Number(isReferenceLot(a)) - Number(isReferenceLot(b));
-        if (referenceOrder) return referenceOrder;
-        if (isReferenceLot(a)) return a.lotNumber - b.lotNumber;
+        const priceOrder = Number(hasCataloguePrice(b)) - Number(hasCataloguePrice(a));
+        if (priceOrder) return priceOrder;
+        if (!hasCataloguePrice(a)) return a.lotNumber - b.lotNumber;
         const direction = sortBy === "estimate-asc" ? 1 : -1;
         return direction * (a.estimateLowEur - b.estimateLowEur) || a.lotNumber - b.lotNumber;
       }
@@ -51,9 +51,10 @@ export function LotsBrowser({ lots, demo }: { lots: ArtworkLot[]; demo: boolean 
       items: filtered.filter((lot) => lot.status === "active" && !isReferenceLot(lot) && !isLotAwaitingResult(lot, nowMs)),
     },
     { title: "Awaiting result", items: filtered.filter((lot) => !isReferenceLot(lot) && isLotAwaitingResult(lot, nowMs)) },
-    { title: "Upcoming lots", items: filtered.filter((lot) => lot.status === "approved" && !isReferenceLot(lot)) },
+    { title: "Upcoming lots", items: filtered.filter((lot) => lot.status === "approved" && hasCataloguePrice(lot)) },
     { title: "Open to direct offers", items: filtered.filter((lot) => lot.status === "sold" && lot.ownerId && lot.openToOffers === true) },
     { title: "Closed lots", items: filtered.filter((lot) => lot.status === "unsold" || (lot.status === "sold" && !(lot.ownerId && lot.openToOffers === true))) },
+    { title: "Seeking consignment", items: filtered.filter(isSeekingConsignment) },
     { title: "Reference entries", items: filtered.filter(isReferenceLot) },
   ];
 
@@ -128,6 +129,9 @@ export function LotsBrowser({ lots, demo }: { lots: ArtworkLot[]; demo: boolean 
         {groups.filter((group) => group.items.length > 0).map((group) => (
           <section aria-label={group.title} key={group.title} className="mt-8">
             <h3 className="mb-4 font-serif text-3xl font-medium text-stone-900">{group.title}</h3>
+            {group.title === "Seeking consignment" && (
+              <p className="mb-5 -mt-2 text-sm text-stone-600">We’re looking for examples of these designs. Select a model to offer your piece for auction.</p>
+            )}
             {group.title === "Reference entries" && (
               <p className="mb-5 -mt-2 text-sm text-stone-600">Museum pieces that help identify a design, period or maker. These examples are for reference only.</p>
             )}

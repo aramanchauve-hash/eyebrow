@@ -1,6 +1,7 @@
 import type { ArtworkLot, BidEntry } from "@/types/catalog";
 import { FURNITURE_PREVIEWS } from "./seed-furniture";
 import { OBJECT_PREVIEWS } from "./seed-objects";
+import { scandinavianDesigns } from "./scandinavian-designs";
 
 function demoBiddingWindow(openedAt: string) {
   const weekMs = 7 * 24 * 60 * 60 * 1000;
@@ -208,6 +209,40 @@ export const SEED_ARTWORKS: ArtworkLot[] = [
   },
   ...FURNITURE_PREVIEWS,
   ...OBJECT_PREVIEWS,
+  ...scandinavianDesigns.map((design, index): ArtworkLot => ({
+    id: `seed-${design.slug}`,
+    slug: design.slug,
+    lotNumber: 20 + index,
+    category: "furniture",
+    status: "approved",
+    sellerId: null,
+    sellerLabel: "Seeking consignment",
+    sellerLocation: "Awaiting a seller",
+    curatorName: "eyebrow editorial team",
+    title: design.title,
+    artistName: design.designer,
+    artistDates: null,
+    originCountry: design.country,
+    schoolMovement: "Scandinavian design",
+    yearCreated: `Model year ${design.designYear}`,
+    medium: design.materials,
+    dimensions: design.dimensions,
+    conditionReport: "Condition will be recorded when a piece is submitted.",
+    provenance: "The ownership history of the submitted piece will be documented during consignment.",
+    curatorNote: design.note,
+    visualPalette: "carpathian-ochre",
+    imageUrls: design.imageUrls,
+    // The database requires positive amounts. Unconsigned designs show no prices.
+    estimateLowEur: 1,
+    estimateHighEur: 1,
+    startingPriceEur: 1,
+    reservePriceEur: null,
+    currentBidEur: null,
+    bidsCount: 0,
+    endsAt: null,
+    openedAt: null,
+    openToOffers: false,
+  })),
 ];
 
 export const SEED_BIDS: Record<string, BidEntry[]> = {

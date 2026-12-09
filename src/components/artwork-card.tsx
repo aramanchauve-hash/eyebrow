@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { ArtworkPlate } from "@/components/artwork-plate";
-import { formatClosingSchedule, formatEuro, isReferenceLot } from "@/lib/data/catalog";
+import { formatClosingSchedule, formatEuro, isReferenceLot, isSeekingConsignment } from "@/lib/data/catalog";
 import { getLotCategoryLabel } from "@/lib/lot-categories";
 import { isLotAwaitingResult } from "@/lib/lot-expiry";
 import { useClock } from "@/lib/use-clock";
@@ -15,6 +15,7 @@ interface ArtworkCardProps {
 export function ArtworkCard({ lot }: ArtworkCardProps) {
   const nowMs = useClock();
   const isReference = isReferenceLot(lot);
+  const isSeeking = isSeekingConsignment(lot);
   const isAwaitingResult = !isReference && isLotAwaitingResult(lot, nowMs);
   const isSold = lot.status === "sold";
   const acceptsOffers = isSold && Boolean(lot.ownerId) && lot.openToOffers === true;
@@ -31,22 +32,29 @@ export function ArtworkCard({ lot }: ArtworkCardProps) {
     >
       <div>
         {lot.imageUrls[0] && (
-          <ArtworkPlate
-            title={lot.title}
-            artistName={lot.artistName}
-            palette={lot.visualPalette}
-            imageUrls={lot.imageUrls}
-            lotNumber={lot.lotNumber}
-            className="mb-4 transition-transform duration-300 group-hover:scale-[1.01]"
-          />
+          <figure className="mb-4">
+            <ArtworkPlate
+              title={isSeeking ? `Model example of ${lot.title}` : lot.title}
+              artistName={lot.artistName}
+              palette={lot.visualPalette}
+              imageUrls={lot.imageUrls}
+              lotNumber={lot.lotNumber}
+              className="transition-transform duration-300 group-hover:scale-[1.01]"
+            />
+            {isSeeking && <figcaption className="mt-1 text-xs text-stone-600">Model example</figcaption>}
+          </figure>
         )}
 
         <div className="space-y-1.5">
           <div className="flex items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-[0.18em] text-stone-500">
             <span>
-              {isReference ? "Ref." : "Lot"} {String(lot.lotNumber).padStart(2, "0")} · {getLotCategoryLabel(lot.category)}
+              {isReference ? "Ref." : isSeeking ? "Request" : "Lot"} {String(lot.lotNumber).padStart(2, "0")} · {getLotCategoryLabel(lot.category)}
             </span>
-            {isReference ? (
+            {isSeeking ? (
+              <span className="rounded-full bg-[#e6ede8] px-2 py-0.5 text-[9px] text-[#233c32]">
+                Seeking consignment
+              </span>
+            ) : isReference ? (
               <span className="rounded-full bg-stone-100 px-2 py-0.5 text-[9px] text-stone-600">
                 Reference entry
               </span>
@@ -89,9 +97,9 @@ export function ArtworkCard({ lot }: ArtworkCardProps) {
         </div>
       </div>
 
-      {isReference ? (
+      {isReference || isSeeking ? (
         <p className="mt-5 border-t border-stone-100 pt-3 font-mono text-[11px] text-stone-600">
-          View reference →
+          {isSeeking ? "View consignment request →" : "View reference →"}
         </p>
       ) : (
         <div className="mt-5 flex items-end justify-between border-t border-stone-100 pt-3">
@@ -128,7 +136,7 @@ export function ArtworkCard({ lot }: ArtworkCardProps) {
           </div>
         </div>
       )}
-      {!isReference && !isSold && !isUnsold && (
+      {!isReference && !isSeeking && !isSold && !isUnsold && (
         <p className="mt-3 border-t border-stone-100 pt-3 font-mono text-[10px] text-stone-500">
           {isPreparing
             ? "Opening date to be confirmed"

@@ -5,7 +5,8 @@ import { ArtworkCard } from "@/components/artwork-card";
 import { ArtworkStage } from "@/components/artwork-stage";
 import { BidPanel } from "@/components/bid-panel";
 import { SellerInvitation } from "@/components/seller-invitation";
-import { formatEuro, getArtworkDetail, isReferenceLot } from "@/lib/data/catalog";
+import { scandinavianDesigns } from "@/lib/data/scandinavian-designs";
+import { formatEuro, getArtworkDetail, isReferenceLot, isSeekingConsignment } from "@/lib/data/catalog";
 import { getSupabaseConfigStatus } from "@/lib/supabase/config";
 import { getLotCategoryLabel } from "@/lib/lot-categories";
 import type { OwnershipEventType } from "@/types/catalog";
@@ -48,6 +49,10 @@ async function ArtworkContent({
     notFound();
   }
   const isReference = isReferenceLot(artwork);
+  const isSeeking = isSeekingConsignment(artwork);
+  const hasIndividualPiece = !isReference && !isSeeking;
+  const design = isSeeking ? scandinavianDesigns.find((model) => model.slug === artwork.slug) : undefined;
+  const modelPhoto = design?.imageUrls.includes(artwork.imageUrls[0]) ? design.photo : undefined;
   const hasOwner = artwork.status === "sold" && Boolean(artwork.ownerId);
   // Newest first. A relisting starts a fresh round for the same piece.
   const relistingIndex = ownershipEvents.findIndex((event) => event.eventType === "relisted");
@@ -90,7 +95,7 @@ async function ArtworkContent({
         </Link>
         <span>/</span>
         <span className="text-stone-900">
-          {isReference ? "Reference" : "Lot"} {String(artwork.lotNumber).padStart(2, "0")} · {artwork.title}
+          {isReference ? "Reference" : isSeeking ? "Request" : "Lot"} {String(artwork.lotNumber).padStart(2, "0")} · {artwork.title}
         </span>
       </nav>
 
@@ -99,7 +104,8 @@ async function ArtworkContent({
         <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-stone-500">
           {getLotCategoryLabel(artwork.category)}
           {artwork.originCountry ? ` · ${artwork.originCountry}` : ""}
-          {isReference ? " · Reference entry" : ""}
+          {isReference && " · Reference entry"}
+          {isSeeking && " · Seeking consignment"}
         </p>
         <h1 className="font-serif text-4xl font-medium leading-tight tracking-tight text-stone-950 sm:text-5xl">
           {artwork.title}
@@ -121,15 +127,28 @@ async function ArtworkContent({
       <div className="grid items-start gap-10 lg:grid-cols-12">
         {/* Left column: Visual stage + curatorial dossier */}
         <div className="space-y-10 lg:col-span-7">
-          <ArtworkStage
-            key={artwork.id}
-            title={artwork.title}
-            artistName={artwork.artistName}
-            palette={artwork.visualPalette}
-            imageUrls={artwork.imageUrls}
-            lotNumber={isReference ? undefined : artwork.lotNumber}
-          />
-          {imageCredit && !isReference && (
+          {(!isSeeking || artwork.imageUrls.length > 0) && (
+            <figure>
+              <ArtworkStage
+                key={artwork.id}
+                title={isSeeking ? `Model example of ${artwork.title}` : artwork.title}
+                artistName={artwork.artistName}
+                palette={artwork.visualPalette}
+                imageUrls={artwork.imageUrls}
+                lotNumber={hasIndividualPiece ? artwork.lotNumber : undefined}
+              />
+              {isSeeking && (
+                <figcaption className="mt-2 text-xs text-stone-600">
+                  Model example
+                  {modelPhoto && (
+                    <> · Photograph by <a href={modelPhoto.sourceUrl} className="underline underline-offset-2">{modelPhoto.author}</a>
+                      {" · "}<a href={modelPhoto.licenseUrl} className="underline underline-offset-2">{modelPhoto.license}</a></>
+                  )}
+                </figcaption>
+              )}
+            </figure>
+          )}
+          {imageCredit && !isReference && !modelPhoto && (
             <p className="text-xs text-stone-600">
               Reference photograph · {imageCredit.museum} ·{" "}
               <a href={imageCredit.object_url} className="underline underline-offset-2">
@@ -156,7 +175,7 @@ async function ArtworkContent({
           {/* Technical cartel & condition */}
           <section className="space-y-4 border border-stone-200 bg-white p-6">
             <h2 className="font-mono text-[11px] uppercase tracking-[0.18em] text-stone-500">
-              {isReference ? "Reference details" : "Lot details & condition"}
+              {isReference ? "Reference details" : isSeeking ? "Model details" : "Lot details & condition"}
             </h2>
             <dl className="grid gap-x-8 gap-y-4 border-t border-stone-100 pt-4 text-sm sm:grid-cols-2">
               <div>
@@ -186,7 +205,12 @@ async function ArtworkContent({
                 </dd>
               </div>
             </dl>
-            {!isReference && (
+            {design && (
+              <p className="border-t border-stone-100 pt-4 text-sm text-stone-600">
+                Design source · <a href={design.sourceUrl} className="underline underline-offset-2">{design.sourceName}</a>
+              </p>
+            )}
+            {hasIndividualPiece && (
               <div className="border-t border-stone-100 pt-4">
                 <p className="font-mono text-[10px] uppercase tracking-wider text-stone-400">
                   Condition &amp; notes
@@ -199,7 +223,7 @@ async function ArtworkContent({
           </section>
 
           {/* Provenance timeline */}
-          {!isReference && (
+          {hasIndividualPiece && (
             <section className="space-y-4 border border-stone-200 bg-white p-6">
               <h2 className="font-mono text-[11px] uppercase tracking-[0.18em] text-stone-500">
                 History, provenance &amp; documentation
@@ -223,7 +247,7 @@ async function ArtworkContent({
             </section>
           )}
 
-          {!isReference && (ownershipEvents.length > 0 || hasOwner) && (
+          {hasIndividualPiece && (ownershipEvents.length > 0 || hasOwner) && (
             <section className="space-y-4 border border-stone-200 bg-white p-6">
               <h2 className="font-mono text-[11px] uppercase tracking-[0.18em] text-stone-500">
                 Ownership history on eyebrow
@@ -257,7 +281,7 @@ async function ArtworkContent({
             </section>
           )}
 
-          {!isReference && (
+          {hasIndividualPiece && (
             <section className="flex flex-wrap items-center justify-between gap-4 border border-stone-200 bg-stone-100/60 px-6 py-4 text-sm">
               <div>
                 <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-stone-500">
@@ -280,7 +304,18 @@ async function ArtworkContent({
 
         {/* Right column: Sticky BidPanel */}
         <div className="lg:col-span-5">
-          {isReference ? (
+          {isSeeking ? (
+            <aside className="space-y-4 border border-[#bdcbbf] bg-[#edf1ea] p-6 text-[#233c32] lg:sticky lg:top-8">
+              <h2 className="font-serif text-2xl">Seeking consignment</h2>
+              <p className="text-sm leading-relaxed">
+                We’re looking for an example of this design for auction. If you own one,
+                send us photographs and tell us about its condition and provenance.
+              </p>
+              <Link href="/sell" className="inline-block bg-[#233c32] px-5 py-3 text-sm font-medium text-white hover:bg-[#304c3e]">
+                Offer your piece for consignment
+              </Link>
+            </aside>
+          ) : isReference ? (
             <aside className="space-y-4 border border-stone-200 bg-stone-100/60 p-6 lg:sticky lg:top-8">
               <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-stone-500">
                 Reference entry
@@ -317,7 +352,7 @@ async function ArtworkContent({
         </div>
       </div>
 
-      <SellerInvitation />
+      {!isSeeking && <SellerInvitation />}
 
       {/* Other individual lots */}
       {otherLots.length > 0 && (
