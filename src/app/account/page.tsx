@@ -583,15 +583,15 @@ async function AccountContent({
                   item.status === "sold" || item.status === "unsold";
 
                 const badgeClasses = isClosed
-                    ? "bg-stone-100 text-stone-700"
-                    : isLeading
-                      ? "bg-emerald-50 text-emerald-900"
-                      : "bg-amber-50 text-amber-900";
+                  ? "bg-stone-100 text-stone-700"
+                  : isLeading
+                    ? "bg-emerald-50 text-emerald-900"
+                    : "bg-amber-50 text-amber-900";
                 const badgeLabel = isClosed
-                    ? "Closed"
-                    : isLeading
-                      ? "Leading"
-                      : "Outbid";
+                  ? "Closed"
+                  : isLeading
+                    ? "Leading"
+                    : "Outbid";
 
                 return (
                   <li key={item.artworkId} className="py-3.5 first:pt-1 last:pb-1">

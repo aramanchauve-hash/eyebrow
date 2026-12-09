@@ -2,7 +2,7 @@
 
 Lifestyle auctions for furniture, objects of interest, curiosities and memorabilia. Each consigned piece has its own lot and bidding window. New auctions run for 168 hours from opening. Winning bidders receive their lots via UPS. Collectors can track ownership, negotiate direct offers and relist pieces they own.
 
-**Stack:** Next.js App Router, TypeScript, Tailwind CSS and Supabase.
+Built with Next.js App Router, TypeScript, Tailwind CSS and Supabase.
 
 ---
 

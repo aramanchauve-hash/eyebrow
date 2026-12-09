@@ -27,7 +27,11 @@ function effectivePrice(lot: ArtworkLot): number {
 }
 
 function isOpenToOffers(lot: ArtworkLot): boolean {
-  return lot.status === "sold" && lot.openToOffers === true && Boolean(lot.ownerId);
+  return !isReferenceLot(lot) && lot.status === "sold" && lot.openToOffers === true && Boolean(lot.ownerId);
+}
+
+function isLiveAuction(lot: ArtworkLot, nowMs: number | null): boolean {
+  return !isReferenceLot(lot) && lot.status === "active" && !isLotAwaitingResult(lot, nowMs);
 }
 
 export function DiscoveryFeed({ artworks }: DiscoveryFeedProps) {
@@ -46,7 +50,7 @@ export function DiscoveryFeed({ artworks }: DiscoveryFeedProps) {
   }, [artworks]);
 
   const counts = useMemo(() => {
-    const active = artworks.filter((lot) => lot.status === "active" && !isLotAwaitingResult(lot, nowMs)).length;
+    const active = artworks.filter((lot) => isLiveAuction(lot, nowMs)).length;
     const offers = artworks.filter(isOpenToOffers).length;
     return {
       all: artworks.length,
@@ -57,7 +61,7 @@ export function DiscoveryFeed({ artworks }: DiscoveryFeedProps) {
 
   const filtered = useMemo(() => {
     const base = artworks.filter((lot) => {
-      if (tab === "active" && (lot.status !== "active" || isLotAwaitingResult(lot, nowMs))) return false;
+      if (tab === "active" && !isLiveAuction(lot, nowMs)) return false;
       if (
         tab === "offers" &&
         !isOpenToOffers(lot)
@@ -88,7 +92,7 @@ export function DiscoveryFeed({ artworks }: DiscoveryFeedProps) {
         return b.bidsCount - a.bidsCount || a.lotNumber - b.lotNumber;
       }
       const rank = (lot: ArtworkLot) => {
-        if (lot.status === "active" && !isLotAwaitingResult(lot, nowMs)) return 0;
+        if (isLiveAuction(lot, nowMs)) return 0;
         if (isOpenToOffers(lot)) return 1;
         if (lot.status === "sold") return 2;
         return 3;

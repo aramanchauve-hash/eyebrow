@@ -102,17 +102,19 @@ export function BuyoutOfferPanel({
   useEffect(() => {
     if (!supabaseConfigured || !currentUserId) return;
     const supabase = createClient();
+    let listening = true;
+    const refresh = () => { if (listening) void reloadOffers(); };
     const channel = supabase
       .channel(`buyout-offers-${artwork.id}-${currentUserId}`)
       .on("postgres_changes", {
         event: "*", schema: "public", table: "buyout_offers", filter: `artwork_id=eq.${artwork.id}`,
-      }, reloadOffers)
+      }, refresh)
       .subscribe((status) => {
-        if (status === "SUBSCRIBED") void reloadOffers();
+        if (status === "SUBSCRIBED") refresh();
       });
-    void reloadOffers();
+    refresh();
     return () => {
-      queryVersion.current++;
+      listening = false;
       void supabase.removeChannel(channel);
     };
   }, [artwork.id, currentUserId, supabaseConfigured, reloadOffers]);
