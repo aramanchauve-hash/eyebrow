@@ -26,24 +26,24 @@ async function CollectionsContent() {
     <div className="mx-auto max-w-6xl space-y-16 px-6 py-12 sm:px-10 sm:py-16">
       <section className="space-y-4 border-b border-stone-200 pb-10">
         <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-stone-500">
-          Collections membres · Réseau vivant
+          Collectors · Pieces in circulation
         </p>
         <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
           <div className="max-w-2xl space-y-3">
             <h1 className="font-serif text-4xl font-medium tracking-tight text-stone-950 sm:text-5xl">
-              Les pièces chez leurs collectionneurs.
+              Discover pieces in private collections.
             </h1>
             <p className="text-sm leading-relaxed text-stone-600 sm:text-base">
-              Chaque œuvre acquise sur eyebrow rejoint la vitrine publique de son
-              propriétaire. Quand le badge est ouvert, vous pouvez lui proposer un
-              rachat ou une contre-offre directe, sans attendre la prochaine vente.
+              Each acquired piece appears on its owner’s public profile. When the
+              owner is open to offers, you can make a direct offer on that
+              individual piece without waiting for another auction.
             </p>
           </div>
           <Link
             href="/account"
             className="inline-flex shrink-0 items-center gap-2 border border-stone-300 bg-white px-5 py-2.5 text-sm font-medium text-stone-900 transition-colors hover:border-stone-500"
           >
-            Gérer ma collection →
+            Manage my collection →
           </Link>
         </div>
       </section>
@@ -51,17 +51,17 @@ async function CollectionsContent() {
       <section className="space-y-6">
         <div className="flex items-baseline justify-between">
           <h2 className="font-serif text-2xl font-medium text-stone-950 sm:text-3xl">
-            Collectionneurs actifs ({collectors.length})
+            Active collectors ({collectors.length})
           </h2>
           <span className="font-mono text-[11px] uppercase tracking-wider text-stone-500">
-            Profils publics @handle
+            Public profiles @username
           </span>
         </div>
 
         {collectors.length === 0 ? (
           <div className="border border-stone-200 bg-white p-8 text-sm text-stone-600">
-            Les profils publics de collectionneurs apparaîtront ici dès que les
-            premiers comptes seront connectés à Supabase.
+            Public collector profiles will appear here as members create a username
+            and build their collections.
           </div>
         ) : (
           <div className="grid gap-6 md:grid-cols-2">
@@ -84,13 +84,12 @@ async function CollectionsContent() {
                     </div>
                     <div className="flex items-center gap-2">
                       <span className="rounded-full border border-stone-200 bg-stone-50 px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-stone-700">
-                        {collector.ownedCount} pièce
-                        {collector.ownedCount > 1 ? "s" : ""}
+                        {collector.ownedCount} piece
+                        {collector.ownedCount === 1 ? "" : "s"}
                       </span>
                       {collector.openToOffersCount > 0 && (
                         <span className="rounded-full border border-emerald-700/30 bg-emerald-50 px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-emerald-900">
-                          {collector.openToOffersCount} ouverte
-                          {collector.openToOffersCount > 1 ? "s" : ""} aux offres
+                          {collector.openToOffersCount} open to offers
                         </span>
                       )}
                     </div>
@@ -123,9 +122,9 @@ async function CollectionsContent() {
                 </div>
 
                 <div className="mt-6 flex items-center justify-between border-t border-stone-100 pt-3 font-mono text-[11px] text-stone-600">
-                  <span>Réputation · {collector.reputationScore} pts</span>
+                  <span>{collector.reputationScore} reputation points</span>
                   <span className="text-stone-900 group-hover:underline">
-                    Voir la collection →
+                    View collection →
                   </span>
                 </div>
               </Link>
@@ -138,21 +137,21 @@ async function CollectionsContent() {
         <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
           <div>
             <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-emerald-800">
-              Rachat direct possible
+              Direct offers welcome
             </p>
             <h2 className="mt-1 font-serif text-2xl font-medium text-stone-950 sm:text-3xl">
-              Pièces ouvertes aux offres ({openOfferPieces.length})
+              Pieces open to offers ({openOfferPieces.length})
             </h2>
           </div>
           <p className="max-w-md text-xs text-stone-600">
-            Proposez un montant libre au détenteur actuel ; il peut accepter,
-            contre-proposer ou refuser sans engagement.
+            Send an offer to the current owner. They can accept, make a
+            counter-offer or decline.
           </p>
         </div>
 
         {openOfferPieces.length === 0 ? (
           <div className="border border-stone-200 bg-white p-8 text-sm text-stone-600">
-            Aucune pièce n&apos;est actuellement marquée ouverte aux offres.
+            No pieces are currently open to offers.
           </div>
         ) : (
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">

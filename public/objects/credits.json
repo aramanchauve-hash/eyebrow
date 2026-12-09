@@ -1,0 +1,160 @@
+{
+  "notice": "Reference photographs of museum collection objects for editorial catalogue examples. These images do not depict inventory offered for sale.",
+  "retrieved": "2026-12-08",
+  "images": [
+    {
+      "file": "teapot.jpg",
+      "museum": "The Metropolitan Museum of Art",
+      "museum_id": 823191,
+      "accession_number": "2021.153.2",
+      "title": "Teapot",
+      "date": "ca. 1879",
+      "creator": [
+        {
+          "description": "Christopher Dresser (British, Glasgow, Scotland 1834–1904 Mulhouse)",
+          "qualifier": null,
+          "role": "designer"
+        },
+        {
+          "description": "James Dixon & Sons",
+          "qualifier": null,
+          "role": "manufactory"
+        }
+      ],
+      "medium": "Silverplate, ebony",
+      "dimensions": "confirmed: 5 × 9 × 5 1/4 in., 1.1 lb. (12.7 × 22.9 × 13.3 cm, 500g)",
+      "object_url": "https://www.metmuseum.org/art/collection/search/823191",
+      "metadata_url": "https://collectionapi.metmuseum.org/public/collection/v1/objects/823191",
+      "image_url": "https://images.metmuseum.org/CRDImages/es/web-large/DP-18258-025.jpg",
+      "license": "CC0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "credit_line": "Gift of Lawrence A. and Janet Y. Larose, 2021",
+      "image_credit": null,
+      "sha256": "8a4e43d78c538290eb636aace6cbff1ac3acb93f7641869f69cc09bc9742c143",
+      "bytes": 47324,
+      "image_dimensions": {
+        "width": "600",
+        "height": "600"
+      },
+      "culture": [
+        "British, Sheffield"
+      ],
+      "usage_note": "Museum reference photograph for an editorial example, not an actual sale inventory photograph.",
+      "is_public_domain": true
+    },
+    {
+      "file": "microscope.jpg",
+      "museum": "The Metropolitan Museum of Art",
+      "museum_id": 207549,
+      "accession_number": "1986.1a–d",
+      "title": "Microscope",
+      "date": "ca. 1750",
+      "creator": [
+        {
+          "description": "Claude-Siméon Passemant (1702–1769)",
+          "qualifier": "Optical elements by",
+          "role": "maker"
+        }
+      ],
+      "medium": "Gilt bronze, shagreen, tinted parchment with gold tooling, steel, brass, mahogany, mirror glass, glass",
+      "dimensions": "Gr. H. 24-1/4 in. (61.6 cm); Gr. W. and D. 10-3/4 in. (27.3 cm)",
+      "object_url": "https://www.metmuseum.org/art/collection/search/207549",
+      "metadata_url": "https://collectionapi.metmuseum.org/public/collection/v1/objects/207549",
+      "image_url": "https://images.metmuseum.org/CRDImages/es/web-large/DP108688.jpg",
+      "license": "CC0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "credit_line": "Purchase, Mr. and Mrs. Charles Wrightsman Gift and Gift of Mr. and Mrs. Charles Wrightsman, by exchange, 1986",
+      "image_credit": null,
+      "sha256": "bea5902baeaee4223b0ff55726502f3366ff376e114f40806f4b03ad567f204b",
+      "bytes": 48718,
+      "image_dimensions": {
+        "width": "527",
+        "height": "625"
+      },
+      "culture": [
+        "French, Paris"
+      ],
+      "usage_note": "Museum reference photograph for an editorial example, not an actual sale inventory photograph.",
+      "is_public_domain": true
+    },
+    {
+      "file": "baseball-card.jpg",
+      "museum": "The Metropolitan Museum of Art",
+      "museum_id": 410136,
+      "accession_number": "63.350.201.28.5",
+      "title": "Timothy Keefe, Baseball Player, from World's Champions, Series 1 (N28) for Allen & Ginter Cigarettes",
+      "date": "1887",
+      "creator": [
+        {
+          "description": "Allen & Ginter (American, Richmond, Virginia)",
+          "qualifier": null,
+          "role": "publisher"
+        },
+        {
+          "description": "Lindner, Eddy & Claus",
+          "qualifier": null,
+          "role": "lithographer"
+        }
+      ],
+      "medium": "Commercial color lithograph",
+      "dimensions": "Sheet: 2 3/4 x 1 1/2 in. (7 x 3.8 cm)",
+      "object_url": "https://www.metmuseum.org/art/collection/search/410136",
+      "metadata_url": "https://collectionapi.metmuseum.org/public/collection/v1/objects/410136",
+      "image_url": "https://images.metmuseum.org/CRDImages/dp/web-large/DP838203.jpg",
+      "license": "CC0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "credit_line": "The Jefferson R. Burdick Collection, Gift of Jefferson R. Burdick",
+      "image_credit": null,
+      "sha256": "2cd27dd677e6c4a9185d27828f6c769edbbd8d4872508a658dd01cd938dda447",
+      "bytes": 75367,
+      "image_dimensions": {
+        "width": "357",
+        "height": "625"
+      },
+      "culture": [],
+      "usage_note": "Museum reference photograph for an editorial example, not an actual sale inventory photograph.",
+      "is_public_domain": true
+    },
+    {
+      "file": "interior.jpg",
+      "museum": "The Metropolitan Museum of Art",
+      "museum_id": 202997,
+      "accession_number": "63.229.1",
+      "title": "Boiserie from the Palais Paar, 30 Wollzeile, Vienna, Austria",
+      "date": "ca. 1765–72, with later additions",
+      "creator": [
+        {
+          "description": "Isidor Canevale (1730–1786)",
+          "qualifier": "Designed by architect",
+          "role": "designer"
+        },
+        {
+          "description": "Johann Georg Leithner",
+          "qualifier": "Carved by",
+          "role": "maker"
+        }
+      ],
+      "medium": "Carved, painted, and gilded pine; plaster; gilt bronze; mirror glass; oak flooring",
+      "dimensions": "H. 192 x W. 486 x D. 294-1/2 in.  (487.7 x 1234.4 x 748.0 cm)",
+      "object_url": "https://www.metmuseum.org/art/collection/search/202997",
+      "metadata_url": "https://collectionapi.metmuseum.org/public/collection/v1/objects/202997",
+      "image_url": "https://images.metmuseum.org/CRDImages/es/original/DP155158.jpg",
+      "license": "CC0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "credit_line": "Purchase, Mr. and Mrs. Charles Wrightsman Gift, 1963",
+      "image_credit": null,
+      "sha256": "c29811bcd5c2775ab40fce37a4436e655cea68eab0343e4e213702ea48a87585",
+      "bytes": 342626,
+      "image_dimensions": {
+        "width": "1400",
+        "height": "1050"
+      },
+      "culture": [
+        "Austrian, Vienna"
+      ],
+      "usage_note": "Editorial photograph of a museum period-room installation; not an actual sale inventory photograph or an auction lot. Furnishings shown in the installation are not part of an offered lot.",
+      "is_public_domain": true,
+      "derivative_note": "Resized proportionately from the museum original to 1400 × 1050 px, saved as a progressive JPEG at quality 84; no crop or content edits."
+    }
+  ]
+}

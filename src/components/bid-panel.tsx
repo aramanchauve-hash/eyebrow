@@ -2,23 +2,29 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useSyncExternalStore } from "react";
 import { BuyoutOfferPanel } from "@/components/buyout-offer-panel";
+import { useEffect, useId, useState } from "react";
 import { formatClosingSchedule, formatEuro } from "@/lib/data/catalog";
 import { createClient } from "@/lib/supabase/client";
-import type { ArtworkLot, ArtworkStatus, BidEntry } from "@/types/catalog";
+import { translateDatabaseMessage, translateSystemLabel } from "@/lib/system-labels";
+import { isLotAwaitingResult } from "@/lib/lot-expiry";
+import { useClock } from "@/lib/use-clock";
+import type { ArtworkLot, BidEntry } from "@/types/catalog";
 
 interface BidPanelProps {
   artwork: ArtworkLot;
   initialBids: BidEntry[];
+  auctionWinnerId?: string | null;
+  auctionHammerEur?: number | null;
+  resold: boolean;
   supabaseConfigured: boolean;
 }
 
 function formatBidDate(iso: string): string {
-  if (iso === "now") return "à l'instant";
+  if (iso === "now") return "just now";
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
-  return new Intl.DateTimeFormat("fr-FR", {
+  return new Intl.DateTimeFormat("en-GB", {
     day: "numeric",
     month: "short",
     hour: "2-digit",
@@ -35,7 +41,7 @@ function computeCountdownText(
   const targetMs = new Date(endsAtIso).getTime();
   if (Number.isNaN(targetMs)) return null;
   const diffMs = targetMs - nowMs;
-  if (diffMs <= 0) return "Enchère clôturée";
+  if (diffMs <= 0) return "Bidding closed";
 
   const totalMinutes = Math.floor(diffMs / 60000);
   const days = Math.floor(totalMinutes / (60 * 24));
@@ -43,25 +49,16 @@ function computeCountdownText(
   const minutes = totalMinutes % 60;
 
   if (days > 0) {
-    return `${days} j ${hours} h restantes`;
+    return `${days}d ${hours}h left`;
   }
   if (hours > 0) {
-    return `${hours} h ${minutes} min restantes`;
+    return `${hours}h ${minutes}m left`;
   }
-  return `${minutes} min restantes`;
+  return `${minutes}m left`;
 }
 
-function subscribeThirtySeconds(onStoreChange: () => void) {
-  const timer = window.setInterval(onStoreChange, 30000);
-  return () => window.clearInterval(timer);
-}
-
-function getClientBucketSnapshot(): number {
-  return Math.floor(Date.now() / 30000) * 30000;
-}
-
-function getServerBucketSnapshot(): null {
-  return null;
+function hasClosedAtSubmission(endsAt: string | null): boolean {
+  return isLotAwaitingResult({ status: "active", endsAt }, Date.now());
 }
 
 function createFallbackBidId(prefix: string): string {
@@ -79,31 +76,25 @@ function computeMinNextBid(
 export function BidPanel({
   artwork,
   initialBids,
+  auctionWinnerId,
+  auctionHammerEur,
+  resold,
   supabaseConfigured,
 }: BidPanelProps) {
   const router = useRouter();
+  const auctionRound = artwork.auctionRound ?? 1;
+  const bidAmountId = useId();
   const [currentBid, setCurrentBid] = useState<number | null>(
     artwork.currentBidEur
   );
   const [bidsCount, setBidsCount] = useState<number>(artwork.bidsCount);
-  const [bids, setBids] = useState<BidEntry[]>(initialBids);
+  const [bids, setBids] = useState<BidEntry[]>(() =>
+    initialBids.filter((bid) => bid.artworkId === artwork.id && (bid.auctionRound ?? 1) === auctionRound)
+  );
   const [endsAt, setEndsAt] = useState<string | null>(artwork.endsAt);
-  const [lotStatus, setLotStatus] = useState<ArtworkStatus>(artwork.status);
-  const [winningBid, setWinningBid] = useState<number | null>(
-    artwork.winningBidEur ?? null
-  );
-  const [ownerId, setOwnerId] = useState<string | null>(
-    artwork.ownerId ?? artwork.winnerId ?? null
-  );
-  const [openToOffers, setOpenToOffers] = useState<boolean>(
-    artwork.openToOffers !== false
-  );
-  const [lastSalePrice, setLastSalePrice] = useState<number | null>(
-    artwork.lastSalePriceEur ?? artwork.winningBidEur ?? null
-  );
-  const [startingPrice, setStartingPrice] = useState<number>(
-    artwork.startingPriceEur
-  );
+  const [openedAt, setOpenedAt] = useState<string | null>(artwork.openedAt ?? null);
+  const lotStatus = artwork.status;
+  const [changingRound, setChangingRound] = useState(false);
   const [settling, setSettling] = useState(false);
 
   const [currentUser, setCurrentUser] = useState<{
@@ -113,15 +104,11 @@ export function BidPanel({
   const [authLoaded, setAuthLoaded] = useState(!supabaseConfigured);
   const [realtimeConnected, setRealtimeConnected] = useState(false);
 
-  const nowBucketMs = useSyncExternalStore(
-    subscribeThirtySeconds,
-    getClientBucketSnapshot,
-    getServerBucketSnapshot
-  );
-  const countdown = computeCountdownText(endsAt, nowBucketMs);
+  const nowMs = useClock();
+  const countdown = computeCountdownText(endsAt, nowMs);
 
-  const baseAmount = currentBid ?? startingPrice;
-  const minNextBid = computeMinNextBid(currentBid, startingPrice);
+  const baseAmount = currentBid ?? artwork.startingPriceEur;
+  const minNextBid = computeMinNextBid(currentBid, artwork.startingPriceEur);
 
   const [bidInput, setBidInput] = useState<string>(String(minNextBid));
   const [submitting, setSubmitting] = useState(false);
@@ -174,6 +161,7 @@ export function BidPanel({
     }
 
     const supabase = createClient();
+    let active = true;
     const channel = supabase
       .channel(`lot-live-${artwork.id}`)
       .on(
@@ -188,19 +176,21 @@ export function BidPanel({
           const row = payload.new as {
             id?: string;
             artwork_id?: string;
+            auction_round?: number;
             bidder_label?: string;
             amount_eur?: number;
             created_at?: string;
           };
 
-          if (!row.id || typeof row.amount_eur !== "number") {
+          if (!active || row.artwork_id !== artwork.id || (row.auction_round ?? 1) !== auctionRound || !row.id || typeof row.amount_eur !== "number") {
             return;
           }
 
           const incoming: BidEntry = {
             id: row.id,
-            artworkId: row.artwork_id ?? artwork.id,
-            bidderLabel: row.bidder_label ?? "Collectionneur",
+            artworkId: row.artwork_id,
+            auctionRound,
+            bidderLabel: translateSystemLabel(row.bidder_label ?? "Collector"),
             amountEur: row.amount_eur,
             createdAt: row.created_at ?? new Date().toISOString(),
           };
@@ -243,28 +233,35 @@ export function BidPanel({
         },
         (payload) => {
           const row = payload.new as {
+            id?: string;
             current_bid_eur?: number | null;
             bids_count?: number;
             ends_at?: string | null;
+            opened_at?: string | null;
             status?: string;
-            winner_id?: string | null;
-            winning_bid_eur?: number | null;
             owner_id?: string | null;
             open_to_offers?: boolean;
-            last_sale_price_eur?: number | null;
-            starting_price_eur?: number;
             auction_round?: number;
           };
 
-          if (typeof row.starting_price_eur === "number") {
-            setStartingPrice(row.starting_price_eur);
+          if (!active || row.id !== artwork.id) return;
+          const incomingRound = row.auction_round ?? auctionRound;
+          if (incomingRound < auctionRound) return;
+          if (incomingRound > auctionRound || (row.status && row.status !== artwork.status)) {
+            setChangingRound(true);
+            router.refresh();
+            return;
+          }
+          if ((row.owner_id !== undefined && row.owner_id !== artwork.ownerId) ||
+              (row.open_to_offers !== undefined && row.open_to_offers !== artwork.openToOffers)) {
+            router.refresh();
           }
 
-          if (row.current_bid_eur !== undefined) {
+          if (typeof row.current_bid_eur === "number") {
             setCurrentBid(row.current_bid_eur);
             const nextMin = computeMinNextBid(
               row.current_bid_eur,
-              row.starting_price_eur ?? artwork.startingPriceEur
+              artwork.startingPriceEur
             );
             setBidInput((prevInput) => {
               const numericPrev = Number.parseInt(prevInput, 10);
@@ -276,42 +273,25 @@ export function BidPanel({
           }
           if (typeof row.bids_count === "number") {
             setBidsCount(row.bids_count);
-            if (row.bids_count === 0) {
-              setBids([]);
-            }
           }
           if (row.ends_at !== undefined) {
             setEndsAt(row.ends_at);
           }
-          if (row.status) {
-            setLotStatus(row.status as ArtworkStatus);
-          }
-          if (row.winner_id !== undefined && row.owner_id === undefined) {
-            setOwnerId(row.winner_id);
-          }
-          if (row.winning_bid_eur !== undefined) {
-            setWinningBid(row.winning_bid_eur);
-          }
-          if (row.owner_id !== undefined) {
-            setOwnerId(row.owner_id);
-          }
-          if (typeof row.open_to_offers === "boolean") {
-            setOpenToOffers(row.open_to_offers);
-          }
-          if (row.last_sale_price_eur !== undefined) {
-            setLastSalePrice(row.last_sale_price_eur);
+          if (row.opened_at !== undefined) {
+            setOpenedAt(row.opened_at);
           }
         }
       )
       .subscribe((status) => {
-        setRealtimeConnected(status === "SUBSCRIBED");
+        if (active) setRealtimeConnected(status === "SUBSCRIBED");
       });
 
     return () => {
+      active = false;
       setRealtimeConnected(false);
       supabase.removeChannel(channel);
     };
-  }, [artwork.id, artwork.startingPriceEur, supabaseConfigured]);
+  }, [artwork.id, artwork.startingPriceEur, artwork.status, artwork.ownerId, artwork.openToOffers, auctionRound, router, supabaseConfigured]);
 
   function applyQuickIncrement(delta: number) {
     const nextValue = baseAmount + delta;
@@ -322,12 +302,29 @@ export function BidPanel({
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
+
+    if (lotStatus !== "active") {
+      setFeedback({
+        kind: "error",
+        text: "Bidding is not open for this lot.",
+      });
+      return;
+    }
+
+    if (hasClosedAtSubmission(endsAt)) {
+      setFeedback({
+        kind: "error",
+        text: "Bidding has closed for this lot.",
+      });
+      return;
+    }
+
     const parsedAmount = Number.parseInt(bidInput.replace(/\s+/g, ""), 10);
 
     if (!Number.isFinite(parsedAmount) || parsedAmount < minNextBid) {
       setFeedback({
         kind: "error",
-        text: `L'enchère minimale est de ${formatEuro(minNextBid)}.`,
+        text: `The minimum bid is ${formatEuro(minNextBid)}.`,
       });
       return;
     }
@@ -344,21 +341,23 @@ export function BidPanel({
       if (!user) {
         setFeedback({
           kind: "error",
-          text: "Connectez-vous avec votre compte collectionneur pour placer une enchère.",
+          text: "Sign in to your account to place a bid.",
         });
         setSubmitting(false);
         return;
       }
 
-      const { data, error } = await supabase.rpc("place_bid", {
-        p_artwork_id: artwork.id,
-        p_amount_eur: parsedAmount,
-      });
+      const bid = { p_artwork_id: artwork.id, p_amount_eur: parsedAmount };
+      const { data, error } = artwork.openedAt === undefined
+        ? await supabase.rpc("place_bid", bid)
+        : await supabase.rpc("place_bid", { ...bid, p_expected_round: auctionRound });
 
       if (error) {
         setFeedback({
           kind: "error",
-          text: error.message,
+          text: error.code === "PGRST202"
+            ? "Bidding is temporarily unavailable. Please try again later."
+            : translateDatabaseMessage(error.message),
         });
         setSubmitting(false);
         return;
@@ -369,8 +368,16 @@ export function BidPanel({
         amount_eur?: number;
         bidder_label?: string;
         bids_count?: number;
+        auction_round?: number;
         ends_at?: string | null;
       };
+
+      if (payload.auction_round !== undefined && payload.auction_round !== auctionRound) {
+        setChangingRound(true);
+        router.refresh();
+        setSubmitting(false);
+        return;
+      }
 
       const finalAmount = payload.amount_eur ?? parsedAmount;
       const newBidId = payload.bid_id ?? createFallbackBidId("bid");
@@ -391,7 +398,8 @@ export function BidPanel({
           {
             id: newBidId,
             artworkId: artwork.id,
-            bidderLabel: payload.bidder_label ?? "Vous",
+            auctionRound,
+            bidderLabel: translateSystemLabel(payload.bidder_label ?? "You"),
             amountEur: finalAmount,
             createdAt: "now",
           },
@@ -405,7 +413,7 @@ export function BidPanel({
       setBidInput(String(nextMin));
       setFeedback({
         kind: "success",
-        text: `Enchère enregistrée à ${formatEuro(finalAmount)}.`,
+        text: `Your bid of ${formatEuro(finalAmount)} has been placed.`,
       });
       setSubmitting(false);
       return;
@@ -418,7 +426,8 @@ export function BidPanel({
       {
         id: createFallbackBidId("preview"),
         artworkId: artwork.id,
-        bidderLabel: "Vous (mode aperçu)",
+        auctionRound,
+        bidderLabel: "You (preview)",
         amountEur: parsedAmount,
         createdAt: "now",
       },
@@ -429,7 +438,7 @@ export function BidPanel({
     setBidInput(String(nextMin));
     setFeedback({
       kind: "preview",
-      text: `Simulation locale à ${formatEuro(parsedAmount)}. Reliez votre projet Supabase pour enregistrer les enchères en direct.`,
+      text: `Preview bid of ${formatEuro(parsedAmount)}. Connect Supabase to place live bids.`,
     });
     setSubmitting(false);
   }
@@ -440,34 +449,19 @@ export function BidPanel({
     setFeedback(null);
 
     const supabase = createClient();
-    const { data, error } = await supabase.rpc("settle_artwork_lot", {
+    const { error } = await supabase.rpc("settle_artwork_lot", {
       p_artwork_id: artwork.id,
       p_force_by_curator: false,
     });
 
     if (error) {
-      setFeedback({ kind: "error", text: error.message });
+      setFeedback({ kind: "error", text: translateDatabaseMessage(error.message) });
       setSettling(false);
       return;
     }
 
-    const res = data as {
-      status?: ArtworkStatus;
-      winner_id?: string | null;
-      owner_id?: string | null;
-      winning_bid_eur?: number | null;
-    };
-    if (res.status) setLotStatus(res.status);
-    if (res.owner_id !== undefined || res.winner_id !== undefined) {
-      setOwnerId(res.owner_id ?? res.winner_id ?? null);
-    }
-    if (res.winning_bid_eur !== undefined) {
-      setWinningBid(res.winning_bid_eur);
-      setLastSalePrice(res.winning_bid_eur);
-    }
-    if (res.status === "sold") {
-      setOpenToOffers(true);
-    }
+    setChangingRound(true);
+    router.refresh();
     setSettling(false);
   }
 
@@ -478,12 +472,18 @@ export function BidPanel({
 
   const isOwnLot =
     Boolean(currentUser?.id) &&
-    Boolean(artwork.sellerId) &&
-    currentUser?.id === artwork.sellerId;
+    (currentUser?.id === artwork.sellerId || currentUser?.id === artwork.ownerId);
 
   const isClosed = lotStatus === "sold" || lotStatus === "unsold";
-  const isExpiredAndActive =
-    lotStatus === "active" && countdown === "Enchère clôturée";
+  const isPreparing = lotStatus === "approved";
+  const isCheckingDeadline = lotStatus === "active" && nowMs === null
+    && endsAt !== null && Number.isFinite(Date.parse(endsAt));
+  const isExpiredAndActive = isLotAwaitingResult({ status: lotStatus, endsAt }, nowMs);
+
+  const soldPrice = auctionHammerEur ?? artwork.lastSalePriceEur ?? artwork.winningBidEur ?? baseAmount;
+  if (changingRound) {
+    return <aside role="status" className="border border-stone-200 bg-white p-6 text-sm">Updating this lot…</aside>;
+  }
 
   const loginRedirectHref = `/login?next=${encodeURIComponent(
     `/artworks/${artwork.slug}`
@@ -499,7 +499,11 @@ export function BidPanel({
               ? "bg-stone-950 text-stone-50"
               : lotStatus === "unsold"
                 ? "bg-stone-100 text-stone-700"
-                : "bg-emerald-50 text-emerald-900"
+                : isCheckingDeadline
+                  ? "bg-stone-100 text-stone-700"
+                  : isPreparing || isExpiredAndActive
+                    ? "bg-amber-50 text-amber-900"
+                    : "bg-emerald-50 text-emerald-900"
           }`}
         >
           <span
@@ -508,90 +512,153 @@ export function BidPanel({
                 ? "bg-amber-400"
                 : lotStatus === "unsold"
                   ? "bg-stone-400"
-                  : `bg-emerald-600 ${realtimeConnected ? "animate-pulse" : ""}`
+                  : isCheckingDeadline
+                    ? "bg-stone-400"
+                    : isPreparing || isExpiredAndActive
+                      ? "bg-amber-500"
+                      : `bg-emerald-600 ${realtimeConnected ? "animate-pulse" : ""}`
             }`}
           />
-          Pièce {String(artwork.lotNumber).padStart(2, "0")} ·{" "}
+          Lot {String(artwork.lotNumber).padStart(2, "0")} ·{" "}
           {lotStatus === "sold"
-            ? "En collection"
+            ? "Sold"
             : lotStatus === "unsold"
-              ? "Non cédé"
-              : realtimeConnected
-                ? "En direct"
-                : "Enchères ouvertes"}
+              ? "Unsold"
+              : isPreparing
+                ? "Coming soon"
+                : isCheckingDeadline
+                  ? "Auction lot"
+                  : isExpiredAndActive
+                    ? "Awaiting result"
+                    : realtimeConnected
+                      ? "Live"
+                      : "Bidding open"}
         </span>
         <span className="font-mono text-[11px] text-stone-600">
-          {lotStatus === "sold"
-            ? openToOffers
-              ? "Ouvert aux offres"
-              : "Hors marché"
-            : isClosed
-              ? "Vente clôturée"
+          {isClosed
+            ? "Bidding closed"
+            : isPreparing
+              ? "Opening date to be confirmed"
               : (countdown ?? formatClosingSchedule(endsAt))}
         </span>
       </div>
 
       {/* Price & Estimate */}
-      {lotStatus !== "sold" && (
-        <div className="space-y-4">
-          <div className="flex items-baseline justify-between gap-4">
-            <div>
-              <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-stone-400">
-                {currentBid !== null ? "Enchère actuelle" : "Prix de départ"}
-              </p>
-              <p className="mt-1 font-serif text-4xl font-medium tracking-tight text-stone-950">
-                {formatEuro(baseAmount)}
-              </p>
-            </div>
-            <div className="text-right">
-              <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-stone-400">
-                Estimation
-              </p>
-              <p className="mt-1 font-mono text-xs text-stone-700">
-                {formatEuro(artwork.estimateLowEur)} –{" "}
-                {formatEuro(artwork.estimateHighEur)}
-              </p>
-            </div>
+      <div className="space-y-4">
+        <div className="flex items-baseline justify-between gap-4">
+          <div>
+            <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-stone-400">
+              {lotStatus === "sold"
+                ? (resold && auctionHammerEur == null ? "Last sale price" : "Hammer price")
+                : isPreparing
+                  ? "Indicative starting bid"
+                  : currentBid !== null
+                    ? "Current bid"
+                    : "Starting bid"}
+            </p>
+            <p className="mt-1 font-serif text-4xl font-medium tracking-tight text-stone-950">
+              {formatEuro(
+                lotStatus === "sold" ? soldPrice : baseAmount
+              )}
+            </p>
           </div>
+          <div className="text-right">
+            <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-stone-400">
+              {isPreparing ? "Indicative estimate" : "Estimate"}
+            </p>
+            <p className="mt-1 font-mono text-xs text-stone-700">
+              {formatEuro(artwork.estimateLowEur)} –{" "}
+              {formatEuro(artwork.estimateHighEur)}
+            </p>
+          </div>
+        </div>
 
+        {!isPreparing && (
           <div className="flex flex-wrap items-center justify-between gap-2 bg-stone-50 px-3 py-2 text-xs text-stone-600">
             <span>
-              {bidsCount} enchère{bidsCount > 1 ? "s" : ""} enregistrée
-              {bidsCount > 1 ? "s" : ""}
+              {bidsCount} bid{bidsCount === 1 ? "" : "s"} placed
             </span>
             <span className="font-mono text-[11px] text-stone-700">
-              {reserveReached
-                ? "Prix de réserve atteint"
-                : "Prix de réserve non encore atteint"}
+              {artwork.reservePriceEur === null
+                ? "No reserve"
+                : reserveReached
+                  ? "Reserve met"
+                  : "Reserve not met"}
             </span>
           </div>
+        )}
+      </div>
+
+      {lotStatus === "active" && (
+        <div className="space-y-2 border-y border-stone-100 py-4 text-xs leading-relaxed text-stone-600">
+          <p className="font-medium text-stone-900">
+            {openedAt ? "Fixed seven-day auction" : "Auction timing"}
+          </p>
+          <p>
+            {openedAt
+              ? "This auction closes exactly seven days after it opened."
+              : "A bid placed in the final 2 minutes resets the remaining time to 2 minutes."}
+          </p>
+          <p className="font-mono text-[11px]">{formatClosingSchedule(endsAt)}</p>
         </div>
       )}
 
-      {/* Bidding or Post-Sale Buyout area */}
-      {lotStatus === "sold" ? (
-        <BuyoutOfferPanel
-          artwork={{
-            ...artwork,
-            ownerId,
-            openToOffers,
-            lastSalePriceEur: lastSalePrice,
-          }}
-          currentUserId={currentUser?.id ?? null}
-          lastSalePriceEur={lastSalePrice ?? winningBid}
-          supabaseConfigured={supabaseConfigured}
-          onArtworkMutated={async () => {
-            router.refresh();
-          }}
-        />
+      {lotStatus === "active" && !isCheckingDeadline && !isExpiredAndActive && (
+        <p className="text-sm leading-relaxed text-stone-700">
+          If you win a live auction, we’ll ship your lot via UPS.
+        </p>
+      )}
+
+      {/* Bidding action area */}
+      {isPreparing ? (
+        <div className="border border-amber-200 bg-amber-50/60 p-4 text-xs leading-relaxed text-stone-700">
+          This lot is being prepared for auction. Prices are a guide and bidding
+          has not opened yet. Once this lot opens, bidding will run for exactly
+          seven days.
+        </div>
+      ) : lotStatus === "sold" ? (
+        <div className="space-y-3 border-t border-stone-100 pt-4">
+          {(!resold || auctionHammerEur != null) && (
+            <p className="text-sm text-stone-700">Sold at auction for {formatEuro(soldPrice)}.</p>
+          )}
+          {!resold && currentUser?.id && auctionWinnerId === currentUser.id && (
+            <div className="space-y-2 border border-emerald-200 bg-emerald-50 p-4 text-xs leading-relaxed text-emerald-950">
+              <p className="font-medium">
+                Congratulations — you won this lot!
+              </p>
+              <p>
+                We’ll ship your lot to you via UPS.
+              </p>
+              <Link
+                href="/account"
+                className="inline-block font-mono text-[11px] font-medium underline underline-offset-4"
+              >
+                View won lots →
+              </Link>
+            </div>
+          )}
+          {supabaseConfigured && artwork.ownerId && (
+            <BuyoutOfferPanel
+              key={currentUser?.id ?? "guest"}
+              artwork={artwork}
+              currentUserId={currentUser?.id ?? null}
+              lastSalePriceEur={artwork.lastSalePriceEur ?? auctionHammerEur ?? null}
+              supabaseConfigured={supabaseConfigured}
+            />
+          )}
+        </div>
       ) : lotStatus === "unsold" ? (
         <div className="border border-stone-200 bg-stone-50 p-4 text-xs leading-relaxed text-stone-700">
-          Enchère clôturée — Prix de réserve non atteint.
+          Bidding closed — Lot unsold.
         </div>
+      ) : isCheckingDeadline ? (
+        <p role="status" className="border-t border-stone-100 pt-4 text-xs text-stone-600">
+          Checking auction status…
+        </p>
       ) : isExpiredAndActive ? (
         <div className="space-y-3 border-t border-stone-100 pt-4">
           <p className="text-xs leading-relaxed text-stone-600">
-            L&apos;heure de clôture de ce lot est atteinte.
+            Bidding on this lot has closed.
           </p>
           {supabaseConfigured && currentUser && (
             <button
@@ -601,21 +668,21 @@ export function BidPanel({
               className="w-full bg-stone-950 px-5 py-2.5 text-xs font-medium text-stone-50 transition-colors hover:bg-stone-800 disabled:opacity-50"
             >
               {settling
-                ? "Calcul de l'adjudication..."
-                : "Actualiser le résultat de clôture"}
+                ? "Calculating the result…"
+                : "Refresh the auction result"}
             </button>
           )}
         </div>
       ) : supabaseConfigured && authLoaded && !currentUser ? (
         <div className="space-y-3 border-t border-stone-100 pt-4">
           <p className="font-serif text-lg text-stone-950">
-            Connectez-vous pour enchérir en direct sur ce lot
+            Sign in to bid live on this lot
           </p>
           <p className="text-xs leading-relaxed text-stone-600">
-            Chaque enchère est horodatée en base et signée de façon anonyme
-            par votre ville (ex.{" "}
+            Each bid is timestamped and displayed using your city rather than your
+            name (for example,{" "}
             <span className="font-mono text-stone-800">
-              Collectionneur · Paris
+              Collector · Paris
             </span>
             ).
           </p>
@@ -623,13 +690,12 @@ export function BidPanel({
             href={loginRedirectHref}
             className="block w-full bg-stone-950 px-5 py-3 text-center text-sm font-medium text-stone-50 transition-colors hover:bg-stone-800"
           >
-            Se connecter ou créer un compte →
+            Sign in or create an account →
           </Link>
         </div>
       ) : isOwnLot ? (
         <div className="border border-stone-200 bg-stone-50 p-4 text-xs leading-relaxed text-stone-700">
-          Vous êtes le collectionneur cédant de ce lot : vous ne pouvez pas
-          enchérir sur votre propre œuvre.
+          You are the seller of this lot and cannot bid on it.
         </div>
       ) : (
         <form
@@ -638,7 +704,7 @@ export function BidPanel({
         >
           <div className="space-y-2">
             <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-stone-500">
-              Paliers rapides
+              Quick bid increments
             </p>
             <div className="grid grid-cols-3 gap-2">
               {[100, 250, 500].map((delta) => (
@@ -648,7 +714,7 @@ export function BidPanel({
                   onClick={() => applyQuickIncrement(delta)}
                   className="border border-stone-300 bg-stone-50 py-2 font-mono text-xs text-stone-800 transition-colors hover:border-stone-500 hover:bg-white"
                 >
-                  +{delta} €
+                  +{formatEuro(delta)}
                 </button>
               ))}
             </div>
@@ -656,15 +722,15 @@ export function BidPanel({
 
           <div className="space-y-1.5">
             <label
-              htmlFor="bid-amount"
+              htmlFor={bidAmountId}
               className="flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.18em] text-stone-500"
             >
-              <span>Votre offre (EUR)</span>
-              <span>Min. {formatEuro(minNextBid)}</span>
+              <span>Your bid (EUR)</span>
+              <span>Minimum {formatEuro(minNextBid)}</span>
             </label>
             <div className="flex gap-2">
               <input
-                id="bid-amount"
+                id={bidAmountId}
                 type="number"
                 min={minNextBid}
                 step={50}
@@ -677,7 +743,7 @@ export function BidPanel({
                 disabled={submitting || (supabaseConfigured && !authLoaded)}
                 className="shrink-0 bg-stone-950 px-5 py-2.5 text-sm font-medium text-stone-50 transition-colors hover:bg-stone-800 disabled:opacity-50"
               >
-                {submitting ? "Envoi..." : "Enchérir"}
+                {submitting ? "Placing bid…" : "Place bid"}
               </button>
             </div>
           </div>
@@ -698,17 +764,12 @@ export function BidPanel({
                   href="/setup"
                   className="mt-1 inline-block font-mono text-[11px] underline underline-offset-4"
                 >
-                  Configurer Supabase →
+                  Configure Supabase →
                 </Link>
               )}
             </div>
           )}
 
-          <p className="text-[11px] leading-relaxed text-stone-500">
-            Protection anti-sniping : toute enchère posée dans les 2 dernières
-            minutes prolonge automatiquement la clôture de 2 minutes.{" "}
-            {formatClosingSchedule(endsAt)}.
-          </p>
         </form>
       )}
 
@@ -716,19 +777,22 @@ export function BidPanel({
       <div className="space-y-3 border-t border-stone-100 pt-4">
         <div className="flex items-center justify-between gap-2">
           <h3 className="font-mono text-[10px] uppercase tracking-[0.18em] text-stone-500">
-            Historique des enchères
+            Bid history
           </h3>
-          {realtimeConnected && (
+          {realtimeConnected && !isPreparing && (
             <span className="font-mono text-[10px] text-emerald-700">
-              Temps réel actif
+              Live updates
             </span>
           )}
         </div>
 
-        {bids.length === 0 ? (
+        {isPreparing ? (
           <p className="text-xs italic text-stone-500">
-            Aucune enchère posée pour l&apos;instant — soyez le premier
-            collectionneur à ouvrir le bal.
+            Bidding has not opened for this lot yet.
+          </p>
+        ) : bids.length === 0 ? (
+          <p className="text-xs italic text-stone-500">
+            No bids yet — be the first to bid.
           </p>
         ) : (
           <ul className="max-h-56 divide-y divide-stone-100 overflow-y-auto pr-1 text-xs">

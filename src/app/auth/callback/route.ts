@@ -1,63 +1,38 @@
 import type { EmailOtpType } from "@supabase/supabase-js";
-import { NextResponse, type NextRequest } from "next/server";
+import { redirect } from "next/navigation";
+import type { NextRequest } from "next/server";
+import { getAuthReturnPath } from "@/lib/auth-return-path";
+import { getSupabaseConfigStatus } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/server";
-
-function sanitizeNextPath(rawNext: string | null): string {
-  if (rawNext && rawNext.startsWith("/") && !rawNext.startsWith("//")) {
-    return rawNext;
-  }
-  return "/account";
-}
-
-function redirectToLoginWithError(request: NextRequest, message: string) {
-  const errorUrl = request.nextUrl.clone();
-  errorUrl.pathname = "/login";
-  errorUrl.search = "";
-  errorUrl.searchParams.set("error", message);
-  return NextResponse.redirect(errorUrl);
-}
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const code = searchParams.get("code");
   const tokenHash = searchParams.get("token_hash");
   const type = searchParams.get("type") as EmailOtpType | null;
-  const safeNext = sanitizeNextPath(searchParams.get("next"));
+  const safeNext = getAuthReturnPath(searchParams.get("next"));
 
-  const redirectTo = request.nextUrl.clone();
-  redirectTo.pathname = safeNext;
-  redirectTo.searchParams.delete("code");
-  redirectTo.searchParams.delete("token_hash");
-  redirectTo.searchParams.delete("type");
-  redirectTo.searchParams.delete("next");
+  const supabase = getSupabaseConfigStatus().configured ? await createClient() : null;
 
-  const supabase = await createClient();
-
-  if (!supabase) {
-    // Demonstration mode: there is no Supabase project to verify the link against.
-    return redirectToLoginWithError(
-      request,
-      "Confirmation impossible : le projet Supabase partagé n'est pas encore relié à ce poste"
-    );
-  }
-
-  if (code) {
+  if (supabase && code) {
     const { error } = await supabase.auth.exchangeCodeForSession(code);
     if (!error) {
-      return NextResponse.redirect(redirectTo);
+      redirect(safeNext);
     }
-  } else if (tokenHash && type) {
+  } else if (supabase && tokenHash && type) {
     const { error } = await supabase.auth.verifyOtp({
       type,
       token_hash: tokenHash,
     });
     if (!error) {
-      return NextResponse.redirect(redirectTo);
+      redirect(safeNext);
     }
   }
 
-  return redirectToLoginWithError(
-    request,
-    "Lien de confirmation invalide ou expiré"
-  );
+  const message = supabase
+    ? "Your confirmation link is invalid or has expired."
+    : "Account confirmation is unavailable until Supabase is configured.";
+  const retryParams = new URLSearchParams({ error: message });
+  if (safeNext !== "/account") retryParams.set("next", safeNext);
+  redirect(`/login?${retryParams}`);
 }

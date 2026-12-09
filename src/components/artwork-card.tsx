@@ -1,6 +1,11 @@
+"use client";
+
 import Link from "next/link";
 import { ArtworkPlate } from "@/components/artwork-plate";
-import { formatEuro } from "@/lib/data/catalog";
+import { formatClosingSchedule, formatEuro, isReferenceLot } from "@/lib/data/catalog";
+import { getLotCategoryLabel } from "@/lib/lot-categories";
+import { isLotAwaitingResult } from "@/lib/lot-expiry";
+import { useClock } from "@/lib/use-clock";
 import type { ArtworkLot } from "@/types/catalog";
 
 interface ArtworkCardProps {
@@ -8,9 +13,13 @@ interface ArtworkCardProps {
 }
 
 export function ArtworkCard({ lot }: ArtworkCardProps) {
+  const nowMs = useClock();
+  const isReference = isReferenceLot(lot);
+  const isAwaitingResult = !isReference && isLotAwaitingResult(lot, nowMs);
   const isSold = lot.status === "sold";
+  const acceptsOffers = isSold && Boolean(lot.ownerId) && lot.openToOffers === true;
   const isUnsold = lot.status === "unsold";
-  const isOpenToOffers = isSold && lot.openToOffers !== false;
+  const isPreparing = lot.status === "approved";
   const displayedBid = isSold
     ? (lot.lastSalePriceEur ?? lot.winningBidEur ?? lot.currentBidEur ?? lot.startingPriceEur)
     : (lot.currentBidEur ?? lot.startingPriceEur);
@@ -21,102 +30,113 @@ export function ArtworkCard({ lot }: ArtworkCardProps) {
       className="group flex flex-col justify-between border border-stone-200/90 bg-white p-4 transition-all duration-200 hover:border-stone-400 hover:shadow-sm"
     >
       <div>
-        <ArtworkPlate
-          title={lot.title}
-          artistName={lot.artistName}
-          palette={lot.visualPalette}
-          imageUrls={lot.imageUrls}
-          lotNumber={lot.lotNumber}
-          className="transition-transform duration-300 group-hover:scale-[1.01]"
-        />
+        {lot.imageUrls[0] && (
+          <ArtworkPlate
+            title={lot.title}
+            artistName={lot.artistName}
+            palette={lot.visualPalette}
+            imageUrls={lot.imageUrls}
+            lotNumber={lot.lotNumber}
+            className="mb-4 transition-transform duration-300 group-hover:scale-[1.01]"
+          />
+        )}
 
-        <div className="mt-4 space-y-1.5">
+        <div className="space-y-1.5">
           <div className="flex items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-[0.18em] text-stone-500">
             <span>
-              Pièce {String(lot.lotNumber).padStart(2, "0")} · {lot.originCountry}
+              {isReference ? "Ref." : "Lot"} {String(lot.lotNumber).padStart(2, "0")} · {getLotCategoryLabel(lot.category)}
             </span>
-            {isSold ? (
-              <span
-                className={
-                  isOpenToOffers
-                    ? "rounded-full border border-emerald-700/30 bg-emerald-50 px-2 py-0.5 text-[9px] text-emerald-900"
-                    : "rounded-full bg-stone-950 px-2 py-0.5 text-[9px] text-stone-50"
-                }
-              >
-                {isOpenToOffers ? "En collection · Offres" : "En collection"}
+            {isReference ? (
+              <span className="rounded-full bg-stone-100 px-2 py-0.5 text-[9px] text-stone-600">
+                Reference entry
+              </span>
+            ) : isSold ? (
+              <span className="rounded-full bg-stone-950 px-2 py-0.5 text-[9px] text-stone-50">
+                {acceptsOffers ? "Open to offers" : "Sold"}
               </span>
             ) : isUnsold ? (
               <span className="rounded-full bg-stone-100 px-2 py-0.5 text-[9px] text-stone-600">
-                Clôturé · Non cédé
+                Closed · Unsold
               </span>
-            ) : (
-              <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[9px] text-amber-900">
-                <span className="h-1.5 w-1.5 rounded-full bg-amber-600" />
-                Enchère live
+            ) : isAwaitingResult ? (
+              <span className="rounded-full bg-stone-100 px-2 py-0.5 text-[9px] text-stone-700">
+                Awaiting result
               </span>
-            )}
+            ) : isPreparing ? (
+              <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[9px] text-amber-900">
+                Coming soon
+              </span>
+            ) : null}
           </div>
 
           <h3 className="font-serif text-xl font-medium leading-snug text-stone-950">
-            {lot.artistName}
-            {lot.artistDates && (
-              <span className="ml-1.5 text-sm font-normal text-stone-500">
-                ({lot.artistDates})
-              </span>
-            )}
+            {lot.title}
           </h3>
 
           <p className="font-serif text-base italic leading-snug text-stone-700 group-hover:text-stone-950">
-            {lot.title}
+            {lot.artistName || "Creator or maker not recorded"}{lot.artistDates && ` (${lot.artistDates})`}
           </p>
 
+          <p className="text-xs text-stone-500">
+            {[lot.originCountry, lot.yearCreated].filter(Boolean).join(" · ")}
+          </p>
           <p className="pt-1 text-xs text-stone-500">
-            {lot.medium} · {lot.dimensions}
+            {[lot.medium, lot.dimensions].filter(Boolean).join(" · ")}
           </p>
-
           {isSold && lot.ownerUsername && (
-            <p className="font-mono text-[10px] tracking-wide text-stone-600">
-              Chez @{lot.ownerUsername}
-              {lot.ownerLocation ? ` · ${lot.ownerLocation}` : ""}
-            </p>
+            <p className="text-xs text-stone-600">Owned by @{lot.ownerUsername}{lot.ownerLocation && ` · ${lot.ownerLocation}`}</p>
           )}
         </div>
       </div>
 
-      <div className="mt-5 flex items-end justify-between border-t border-stone-100 pt-3">
-        <div>
-          <p className="font-mono text-[10px] uppercase tracking-wider text-stone-400">
-            {isSold
-              ? "Dernier prix"
-              : isUnsold
-                ? "Clôturé"
-                : lot.currentBidEur !== null
-                  ? "Enchère actuelle"
-                  : "Prix de départ"}
-          </p>
-          <p className="font-serif text-xl font-medium text-stone-950">
-            {formatEuro(displayedBid)}
-          </p>
+      {isReference ? (
+        <p className="mt-5 border-t border-stone-100 pt-3 font-mono text-[11px] text-stone-600">
+          View reference →
+        </p>
+      ) : (
+        <div className="mt-5 flex items-end justify-between border-t border-stone-100 pt-3">
+          <div>
+            <p className="font-mono text-[10px] uppercase tracking-wider text-stone-400">
+              {isSold
+                ? "Last sale price"
+                : isUnsold
+                  ? "Closed"
+                  : isPreparing
+                    ? "Indicative starting bid"
+                    : isAwaitingResult && lot.currentBidEur !== null
+                      ? "Last bid"
+                      : lot.currentBidEur !== null
+                        ? "Current bid"
+                        : "Starting bid"}
+            </p>
+            <p className="font-serif text-xl font-medium text-stone-950">
+              {formatEuro(displayedBid)}
+            </p>
+          </div>
+          <div className="text-right">
+            <p className="font-mono text-[10px] text-stone-500">
+              {isPreparing ? "Indicative estimate" : "Est."}{" "}
+              {formatEuro(lot.estimateLowEur)} – {formatEuro(lot.estimateHighEur)}
+            </p>
+            <p className="mt-0.5 font-mono text-[11px] text-stone-700">
+              {isSold
+                ? (acceptsOffers ? "Make an offer →" : "View ownership history →")
+                : isPreparing
+                ? "View lot →"
+                : `${lot.bidsCount} bid${lot.bidsCount === 1 ? "" : "s"} →`}
+            </p>
+          </div>
         </div>
-        <div className="text-right">
-          <p className="font-mono text-[10px] text-stone-500">
-            Est. {formatEuro(lot.estimateLowEur)} – {formatEuro(lot.estimateHighEur)}
-          </p>
-          <p
-            className={
-              isOpenToOffers
-                ? "mt-0.5 font-mono text-[11px] font-medium text-emerald-800"
-                : "mt-0.5 font-mono text-[11px] text-stone-700"
-            }
-          >
-            {isOpenToOffers
-              ? "Proposer un rachat →"
-              : isSold
-                ? "Voir la trajectoire →"
-                : `${lot.bidsCount} enchère${lot.bidsCount > 1 ? "s" : ""} →`}
-          </p>
-        </div>
-      </div>
+      )}
+      {!isReference && !isSold && !isUnsold && (
+        <p className="mt-3 border-t border-stone-100 pt-3 font-mono text-[10px] text-stone-500">
+          {isPreparing
+            ? "Opening date to be confirmed"
+            : isAwaitingResult
+              ? "Bidding closed · Awaiting result"
+              : formatClosingSchedule(lot.endsAt)}
+        </p>
+      )}
     </Link>
   );
 }

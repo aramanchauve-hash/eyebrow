@@ -1,10 +1,10 @@
 import { createPublicClient, getSupabaseConfigStatus } from "@/lib/supabase/config";
-import { SEED_ARTWORKS, SEED_AUCTIONS, SEED_BIDS } from "@/lib/data/seed-catalog";
+import { SEED_ARTWORKS, SEED_BIDS } from "@/lib/data/seed-catalog";
+import { isLotCategory, type LotCategory } from "@/lib/lot-categories";
+import { translateSystemLabel } from "@/lib/system-labels";
 import type {
   ArtworkLot,
   ArtworkStatus,
-  AuctionSale,
-  AuctionStatus,
   BidEntry,
   CatalogMode,
   OwnershipEventEntry,
@@ -13,28 +13,11 @@ import type {
   VisualPalette,
 } from "@/types/catalog";
 
-interface DbAuctionRow {
-  id: string;
-  slug: string;
-  sale_number: number;
-  title: string;
-  subtitle: string;
-  editorial_note: string;
-  theme_tag: string;
-  curator_name: string;
-  curator_role: string;
-  curator_location: string;
-  cover_palette: string;
-  status: string;
-  starts_at: string;
-  ends_at: string;
-}
-
 interface DbArtworkRow {
   id: string;
+  category?: string | null;
   slug: string;
   lot_number: number;
-  auction_id: string | null;
   seller_id: string | null;
   seller_label: string;
   seller_location: string;
@@ -59,13 +42,14 @@ interface DbArtworkRow {
   current_bid_eur: number | null;
   bids_count: number;
   status: string;
+  opened_at?: string | null;
   ends_at: string | null;
   winner_id: string | null;
   winning_bid_eur: number | null;
-  owner_id: string | null;
-  open_to_offers: boolean;
-  last_sale_price_eur: number | null;
-  auction_round: number;
+  owner_id?: string | null;
+  open_to_offers?: boolean;
+  last_sale_price_eur?: number | null;
+  auction_round?: number;
 }
 
 interface DbProfileMiniRow {
@@ -96,10 +80,16 @@ interface DbBidRow {
   id: string;
   artwork_id: string;
   bidder_label: string;
-  amount_eur: number;
   auction_round?: number;
+  amount_eur: number;
   created_at: string;
 }
+
+const LEGACY_ARTWORK_FIELDS =
+  "id, slug, lot_number, seller_id, seller_label, seller_location, curator_name, title, artist_name, artist_dates, origin_country, school_movement, year_created, medium, dimensions, condition_report, provenance, curator_note, visual_palette, image_urls, estimate_low_eur, estimate_high_eur, starting_price_eur, reserve_price_eur, current_bid_eur, bids_count, status, ends_at, winner_id, winning_bid_eur";
+const seededCategories = new Map<string, LotCategory>(
+  SEED_ARTWORKS.map((lot) => [lot.slug, lot.category])
+);
 
 const VALID_PALETTES = new Set<VisualPalette>([
   "carpathian-ochre",
@@ -117,43 +107,22 @@ function normalizePalette(value: string | null | undefined): VisualPalette {
   return "carpathian-ochre";
 }
 
-function mapAuctionRow(row: DbAuctionRow): AuctionSale {
-  return {
-    id: row.id,
-    slug: row.slug,
-    saleNumber: row.sale_number,
-    title: row.title,
-    subtitle: row.subtitle,
-    editorialNote: row.editorial_note,
-    themeTag: row.theme_tag,
-    curatorName: row.curator_name,
-    curatorRole: row.curator_role,
-    curatorLocation: row.curator_location,
-    coverPalette: normalizePalette(row.cover_palette),
-    status: row.status as AuctionStatus,
-    startsAt: row.starts_at,
-    endsAt: row.ends_at,
-  };
+function missingColumn(error: { code: string; message: string } | null, column: string): boolean {
+  return !!error && ["42703", "PGRST204"].includes(error.code) && error.message.includes(column);
 }
 
-function mapArtworkRow(
-  row: DbArtworkRow,
-  auctionLookup: Map<string, AuctionSale>,
-  ownerLookup: Map<string, DbProfileMiniRow>
-): ArtworkLot {
-  const parentAuction = row.auction_id ? auctionLookup.get(row.auction_id) : undefined;
+function mapArtworkRow(row: DbArtworkRow, ownerLookup: Map<string, DbProfileMiniRow>): ArtworkLot {
   const owner = row.owner_id ? ownerLookup.get(row.owner_id) : undefined;
+  const category = row.category ?? seededCategories.get(row.slug);
   return {
     id: row.id,
+    category: isLotCategory(category) ? category : "other",
     slug: row.slug,
     lotNumber: row.lot_number,
-    auctionId: row.auction_id,
-    auctionSlug: parentAuction?.slug ?? "de-barbizon-a-bucarest",
-    auctionTitle: parentAuction?.title ?? "Vente thématique eyebrow",
     sellerId: row.seller_id,
-    sellerLabel: row.seller_label,
+    sellerLabel: translateSystemLabel(row.seller_label),
     sellerLocation: row.seller_location,
-    curatorName: row.curator_name,
+    curatorName: translateSystemLabel(row.curator_name),
     title: row.title,
     artistName: row.artist_name,
     artistDates: row.artist_dates,
@@ -174,14 +143,16 @@ function mapArtworkRow(
     currentBidEur: row.current_bid_eur,
     bidsCount: row.bids_count,
     status: row.status as ArtworkStatus,
+    // Undefined identifies a pre-0018 schema; null is a migrated legacy auction.
+    openedAt: row.opened_at,
     endsAt: row.ends_at,
     winnerId: row.winner_id,
     winningBidEur: row.winning_bid_eur,
-    ownerId: row.owner_id,
+    ownerId: row.owner_id ?? null,
     ownerName: owner?.display_name ?? null,
     ownerUsername: owner?.username ?? null,
     ownerLocation: owner?.location ?? null,
-    openToOffers: row.open_to_offers,
+    openToOffers: Boolean(row.owner_id) && row.open_to_offers === true,
     lastSalePriceEur: row.last_sale_price_eur ?? row.winning_bid_eur,
     auctionRound: row.auction_round ?? 1,
   };
@@ -191,37 +162,41 @@ function mapBidRow(row: DbBidRow): BidEntry {
   return {
     id: row.id,
     artworkId: row.artwork_id,
-    bidderLabel: row.bidder_label,
-    amountEur: row.amount_eur,
+    bidderLabel: translateSystemLabel(row.bidder_label),
     auctionRound: row.auction_round ?? 1,
+    amountEur: row.amount_eur,
     createdAt: row.created_at,
   };
 }
 
-/**
- * Format an integer euro amount in French spacing without decimals.
- */
-export function formatEuro(amount: number): string {
-  return `${new Intl.NumberFormat("fr-FR", {
-    maximumFractionDigits: 0,
-  }).format(amount)} €`;
+export function isReferenceLot(lot: ArtworkLot): boolean {
+  return lot.status === "approved" && lot.sellerId == null
+    && translateSystemLabel(lot.sellerLabel) === "Reference entry · No consignment";
 }
 
-/**
- * Deterministic UTC-based French closing schedule formatter safe for SSR.
- */
+const euroFormatter = new Intl.NumberFormat("en-GB", {
+  style: "currency",
+  currency: "EUR",
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 0,
+});
+
+export function formatEuro(amount: number): string {
+  return euroFormatter.format(amount);
+}
+
+const closingFormatter = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+  timeZone: "Europe/Paris",
+});
+
 export function formatClosingSchedule(isoDate: string | null): string {
-  if (!isoDate) return "Clôture à confirmer";
-  const date = new Date(isoDate);
-  if (Number.isNaN(date.getTime())) return "Clôture à confirmer";
-  const formatted = new Intl.DateTimeFormat("fr-FR", {
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "Europe/Paris",
-  }).format(date);
-  return `Clôture le ${formatted} CET`;
+  const timestamp = isoDate ? Date.parse(isoDate) : NaN;
+  if (!Number.isFinite(timestamp)) return "Closing time to be confirmed";
+  return `Closes ${closingFormatter.format(timestamp)} (Paris time)`;
 }
 
 /**
@@ -237,7 +212,6 @@ export function getMinimumNextBid(lot: ArtworkLot): number {
 
 export async function getHomeData(): Promise<{
   mode: CatalogMode;
-  auctions: AuctionSale[];
   artworks: ArtworkLot[];
 }> {
   const { configured } = getSupabaseConfigStatus();
@@ -246,232 +220,150 @@ export async function getHomeData(): Promise<{
   if (!configured || !supabase) {
     return {
       mode: "demo-local",
-      auctions: SEED_AUCTIONS,
       artworks: SEED_ARTWORKS,
     };
   }
 
   try {
-    const [{ data: auctionsData, error: auctionsErr }, { data: artworksData, error: artworksErr }] =
-      await Promise.all([
-        supabase
-          .from("auctions")
-          .select(
-            "id, slug, sale_number, title, subtitle, editorial_note, theme_tag, curator_name, curator_role, curator_location, cover_palette, status, starts_at, ends_at"
-          )
-          .in("status", ["upcoming", "live", "ended"])
-          .order("sale_number", { ascending: true }),
-        supabase
-          .from("artworks")
-          .select(
-            "id, slug, lot_number, auction_id, seller_id, seller_label, seller_location, curator_name, title, artist_name, artist_dates, origin_country, school_movement, year_created, medium, dimensions, condition_report, provenance, curator_note, visual_palette, image_urls, estimate_low_eur, estimate_high_eur, starting_price_eur, reserve_price_eur, current_bid_eur, bids_count, status, ends_at, winner_id, winning_bid_eur, owner_id, open_to_offers, last_sale_price_eur, auction_round"
-          )
-          .in("status", ["approved", "active", "sold", "unsold"])
-          .order("lot_number", { ascending: true }),
-      ]);
+    const fetchLots = (fields: string) => supabase
+      .from("artworks")
+      .select(fields)
+      .in("status", ["approved", "active", "sold", "unsold"])
+      .order("lot_number", { ascending: true })
+      .overrideTypes<DbArtworkRow[], { merge: false }>();
 
-    if (
-      auctionsErr ||
-      artworksErr ||
-      !auctionsData ||
-      !artworksData ||
-      auctionsData.length === 0
-    ) {
+    const optionalFields = ["category", "opened_at", "owner_id", "open_to_offers", "last_sale_price_eur", "auction_round"];
+    const fields = [...optionalFields];
+    let result = await fetchLots(`${LEGACY_ARTWORK_FIELDS}, ${fields.join(", ")}`);
+    // Remove only a diagnosed missing column; keep every feature the database supports.
+    for (let attempt = 0; attempt < optionalFields.length && result.error; attempt++) {
+      const missing = fields.find((field) => missingColumn(result.error, field));
+      if (!missing) break;
+      fields.splice(fields.indexOf(missing), 1);
+      result = await fetchLots([LEGACY_ARTWORK_FIELDS, ...fields].join(", "));
+    }
+    const { data: artworksData, error: artworksErr } = result;
+
+    if (artworksErr || !artworksData) {
       return {
         mode: "seed-fallback",
-        auctions: SEED_AUCTIONS,
         artworks: SEED_ARTWORKS,
       };
     }
 
-    const dbArtworks = artworksData as DbArtworkRow[];
-    const ownerIds = Array.from(
-      new Set(
-        dbArtworks
-          .map((row) => row.owner_id)
-          .filter((id): id is string => Boolean(id))
-      )
-    );
-
-    const ownerLookup = new Map<string, DbProfileMiniRow>();
-    if (ownerIds.length > 0) {
-      const { data: ownersData } = await supabase
-        .from("profiles")
-        .select("id, username, display_name, location")
-        .in("id", ownerIds);
-
-      if (ownersData) {
-        for (const profile of ownersData as DbProfileMiniRow[]) {
-          ownerLookup.set(profile.id, profile);
-        }
-      }
-    }
-
-    const auctions = (auctionsData as DbAuctionRow[]).map(mapAuctionRow);
-    const auctionLookup = new Map(auctions.map((a) => [a.id, a]));
-    const artworks = dbArtworks.map((row) =>
-      mapArtworkRow(row, auctionLookup, ownerLookup)
-    );
+    const ownerIds = artworksData.flatMap((row) => row.owner_id ? [row.owner_id] : []);
+    const ownerLookup = await getProfileLookup(Array.from(new Set(ownerIds)));
+    const artworks = artworksData.map((row) => mapArtworkRow(row, ownerLookup));
 
     return {
       mode: "supabase",
-      auctions,
-      artworks: artworks.length > 0 ? artworks : SEED_ARTWORKS,
+      artworks,
     };
   } catch {
     return {
       mode: "seed-fallback",
-      auctions: SEED_AUCTIONS,
       artworks: SEED_ARTWORKS,
     };
   }
 }
 
-export async function getSaleWithLots(slug: string): Promise<{
-  mode: CatalogMode;
-  sale: AuctionSale | null;
-  lots: ArtworkLot[];
-}> {
-  const { mode, auctions, artworks } = await getHomeData();
-  const sale = auctions.find((a) => a.slug === slug) ?? null;
 
-  if (!sale) {
-    return { mode, sale: null, lots: [] };
+async function getProfileLookup(ids: string[]): Promise<Map<string, DbProfileMiniRow>> {
+  const profiles = new Map<string, DbProfileMiniRow>();
+  if (ids.length === 0) return profiles;
+  const supabase = createPublicClient();
+  if (!supabase) return profiles;
+  try {
+    const { data, error } = await supabase
+      .from("profiles")
+      .select("id, username, display_name, location")
+      .in("id", ids);
+    if (!error && data) {
+      for (const profile of data as DbProfileMiniRow[]) profiles.set(profile.id, profile);
+    }
+  } catch {
+    // Missing public profile information must not hide otherwise readable lots.
   }
-
-  const lots = artworks
-    .filter((lot) => lot.auctionId === sale.id || lot.auctionSlug === sale.slug)
-    .sort((a, b) => a.lotNumber - b.lotNumber);
-
-  return { mode, sale, lots };
+  return profiles;
 }
 
 export async function getArtworkDetail(slug: string): Promise<{
   mode: CatalogMode;
   artwork: ArtworkLot | null;
-  sale: AuctionSale | null;
   bids: BidEntry[];
   ownershipEvents: OwnershipEventEntry[];
-  siblingLots: ArtworkLot[];
+  otherLots: ArtworkLot[];
 }> {
-  const { mode, auctions, artworks } = await getHomeData();
+  const { mode, artworks } = await getHomeData();
   const artwork = artworks.find((lot) => lot.slug === slug) ?? null;
+  if (!artwork) return { mode, artwork: null, bids: [], ownershipEvents: [], otherLots: [] };
 
-  if (!artwork) {
-    return {
-      mode,
-      artwork: null,
-      sale: null,
-      bids: [],
-      ownershipEvents: [],
-      siblingLots: [],
-    };
-  }
-
-  const sale =
-    auctions.find(
-      (a) => a.id === artwork.auctionId || a.slug === artwork.auctionSlug
-    ) ?? null;
-
-  const siblingLots = artworks
-    .filter(
-      (lot) =>
-        lot.id !== artwork.id &&
-        (lot.auctionId === artwork.auctionId ||
-          lot.auctionSlug === artwork.auctionSlug)
+  const otherLots = artworks
+    .filter((lot) => lot.id !== artwork.id)
+    .sort((a, b) =>
+      Number(b.category === artwork.category) - Number(a.category === artwork.category) ||
+      Number(isReferenceLot(b) === isReferenceLot(artwork)) - Number(isReferenceLot(a) === isReferenceLot(artwork))
     )
     .slice(0, 3);
-
-  let bids: BidEntry[] = SEED_BIDS[artwork.id] ?? [];
+  const round = artwork.auctionRound ?? 1;
+  let bids = mode === "supabase" ? [] : (SEED_BIDS[artwork.id] ?? [])
+    .filter((bid) => (bid.auctionRound ?? 1) === round);
   let ownershipEvents: OwnershipEventEntry[] = [];
+  const supabase = mode === "supabase" ? createPublicClient() : null;
 
-  if (mode === "supabase") {
-    const supabase = createPublicClient();
-    if (supabase) {
-      try {
-        const [{ data: bidsData, error: bidsErr }, { data: eventsData, error: eventsErr }] =
-          await Promise.all([
-            supabase
-              .from("bids")
-              .select("id, artwork_id, bidder_label, amount_eur, auction_round, created_at")
-              .eq("artwork_id", artwork.id)
-              .eq("auction_round", artwork.auctionRound ?? 1)
-              .order("amount_eur", { ascending: false })
-              .limit(20),
-            supabase
-              .from("ownership_events")
-              .select("id, artwork_id, event_type, from_user_id, to_user_id, price_eur, note, created_at")
-              .eq("artwork_id", artwork.id)
-              .order("created_at", { ascending: false })
-              .limit(20),
-          ]);
-
-        if (!bidsErr && bidsData) {
-          bids = (bidsData as DbBidRow[]).map(mapBidRow);
-        }
-
-        if (!eventsErr && eventsData && eventsData.length > 0) {
-          const rawEvents = eventsData as DbOwnershipEventRow[];
-          const actorIds = Array.from(
-            new Set(
-              rawEvents
-                .flatMap((event) => [event.from_user_id, event.to_user_id])
-                .filter((id): id is string => Boolean(id))
-            )
-          );
-
-          const actorLookup = new Map<string, DbProfileMiniRow>();
-          if (actorIds.length > 0) {
-            const { data: actorProfiles } = await supabase
-              .from("profiles")
-              .select("id, username, display_name, location")
-              .in("id", actorIds);
-            if (actorProfiles) {
-              for (const actor of actorProfiles as DbProfileMiniRow[]) {
-                actorLookup.set(actor.id, actor);
-              }
-            }
-          }
-
-          ownershipEvents = rawEvents.map((event) => {
-            const fromActor = event.from_user_id
-              ? actorLookup.get(event.from_user_id)
-              : undefined;
-            const toActor = event.to_user_id
-              ? actorLookup.get(event.to_user_id)
-              : undefined;
-            return {
-              id: event.id,
-              artworkId: event.artwork_id,
-              eventType: event.event_type as OwnershipEventType,
-              fromUserId: event.from_user_id,
-              fromUserName: fromActor?.display_name ?? null,
-              fromUsername: fromActor?.username ?? null,
-              toUserId: event.to_user_id,
-              toUserName: toActor?.display_name ?? null,
-              toUsername: toActor?.username ?? null,
-              priceEur: event.price_eur,
-              note: event.note,
-              createdAt: event.created_at,
-            };
-          });
-        }
-      } catch {
-        // Keep fallback bids/events if query fails
-      }
-    }
+  if (supabase) {
+    const loadBids = async (): Promise<BidEntry[]> => {
+      const fields = "id, artwork_id, bidder_label, amount_eur, created_at";
+      const query = (withRound: boolean) => {
+        let request = supabase.from("bids")
+          .select(withRound ? `${fields}, auction_round` : fields)
+          .eq("artwork_id", artwork.id);
+        if (withRound) request = request.eq("auction_round", round);
+        return request.order("amount_eur", { ascending: false }).limit(20)
+          .overrideTypes<DbBidRow[], { merge: false }>();
+      };
+      let result = await query(true);
+      // A pre-marketplace database has only the original round. Never mix older
+      // bids into a later round when round-aware history is unavailable.
+      if (round === 1 && missingColumn(result.error, "auction_round")) result = await query(false);
+      return !result.error && result.data ? result.data.map(mapBidRow) : [];
+    };
+    const loadOwnershipEvents = async (): Promise<OwnershipEventEntry[]> => {
+      const { data, error } = await supabase.from("ownership_events")
+        .select("id, artwork_id, event_type, from_user_id, to_user_id, price_eur, note, created_at")
+        .eq("artwork_id", artwork.id)
+        .order("created_at", { ascending: false }).limit(20);
+      if (error || !data) return [];
+      const rows = data as DbOwnershipEventRow[];
+      const ids = Array.from(new Set(rows.flatMap((event) => [event.from_user_id, event.to_user_id])
+        .filter((id): id is string => Boolean(id))));
+      const actors = await getProfileLookup(ids);
+      return rows.map((event) => {
+        const from = event.from_user_id ? actors.get(event.from_user_id) : undefined;
+        const to = event.to_user_id ? actors.get(event.to_user_id) : undefined;
+        return {
+          id: event.id,
+          artworkId: event.artwork_id,
+          eventType: event.event_type as OwnershipEventType,
+          fromUserId: event.from_user_id,
+          fromUserName: from?.display_name ?? null,
+          fromUsername: from?.username ?? null,
+          toUserId: event.to_user_id,
+          toUserName: to?.display_name ?? null,
+          toUsername: to?.username ?? null,
+          priceEur: event.price_eur,
+          note: event.note ? translateSystemLabel(event.note) : null,
+          createdAt: event.created_at,
+        };
+      });
+    };
+    const [bidResult, eventResult] = await Promise.allSettled([loadBids(), loadOwnershipEvents()]);
+    if (bidResult.status === "fulfilled") bids = bidResult.value;
+    if (eventResult.status === "fulfilled") ownershipEvents = eventResult.value;
   }
 
-  return {
-    mode,
-    artwork,
-    sale,
-    bids,
-    ownershipEvents,
-    siblingLots,
-  };
+  return { mode, artwork, bids, ownershipEvents, otherLots };
 }
-
 export async function getCollectionsDirectory(): Promise<{
   mode: CatalogMode;
   collectors: PublicCollectorProfile[];
@@ -482,7 +374,7 @@ export async function getCollectionsDirectory(): Promise<{
     (lot) => lot.status === "sold" && Boolean(lot.ownerId)
   );
   const openOfferPieces = ownedPieces.filter(
-    (lot) => lot.openToOffers !== false
+    (lot) => lot.openToOffers === true
   );
 
   if (mode !== "supabase") {
@@ -528,7 +420,7 @@ export async function getCollectionsDirectory(): Promise<{
           reputationScore: profile.reputation_score,
           role: profile.role,
           ownedCount: pieces.length,
-          openToOffersCount: pieces.filter((lot) => lot.openToOffers !== false)
+          openToOffersCount: pieces.filter((lot) => lot.openToOffers === true)
             .length,
           previewPieces: pieces.slice(0, 3),
         };
@@ -604,7 +496,7 @@ export async function getPublicProfileByHandle(handle: string): Promise<{
       reputationScore: row.reputation_score,
       role: row.role,
       ownedCount: ownedPieces.length,
-      openToOffersCount: ownedPieces.filter((lot) => lot.openToOffers !== false)
+      openToOffersCount: ownedPieces.filter((lot) => lot.openToOffers === true)
         .length,
       previewPieces: ownedPieces.slice(0, 3),
     };

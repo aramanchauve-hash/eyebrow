@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { translateDatabaseMessage } from "@/lib/system-labels";
 import { createClient } from "@/lib/supabase/client";
 
 interface AccountProfileFormProps {
@@ -37,7 +38,7 @@ export function AccountProfileForm({
     if (!cleanDisplayName) {
       setStatus({
         kind: "error",
-        text: "Le nom affiché ne peut pas être vide.",
+        text: "Enter a display name.",
       });
       return;
     }
@@ -64,8 +65,8 @@ export function AccountProfileForm({
       setStatus({
         kind: "error",
         text: error.message.includes("profiles_username_key")
-          ? "Ce pseudonyme (@username) est déjà utilisé par un autre collectionneur."
-          : error.message,
+          ? "That username is already taken. Please choose another."
+          : translateDatabaseMessage(error.message),
       });
       setSaving(false);
       return;
@@ -73,7 +74,7 @@ export function AccountProfileForm({
 
     setStatus({
       kind: "success",
-      text: "Profil mis à jour. Vos prochaines enchères porteront cette signature.",
+      text: "Profile updated. Future bids will use these details.",
     });
     setSaving(false);
     router.refresh();
@@ -86,11 +87,11 @@ export function AccountProfileForm({
     >
       <div className="border-b border-stone-100 pb-3">
         <h2 className="font-serif text-2xl font-medium text-stone-950">
-          Profil du collectionneur
+          Collector profile
         </h2>
         <p className="mt-1 text-xs text-stone-500">
-          Votre ville apparaît de façon anonyme dans l&apos;historique des
-          enchères ; votre nom reste privé lors des ventes en cours.
+          Your display name, username and collecting interests appear on your
+          public profile. Bid history identifies you by your city.
         </p>
       </div>
 
@@ -100,7 +101,7 @@ export function AccountProfileForm({
             htmlFor="profile-display-name"
             className="block font-mono text-[10px] uppercase tracking-[0.18em] text-stone-500"
           >
-            Nom affiché *
+            Display name *
           </label>
           <input
             id="profile-display-name"
@@ -117,12 +118,12 @@ export function AccountProfileForm({
             htmlFor="profile-username"
             className="block font-mono text-[10px] uppercase tracking-[0.18em] text-stone-500"
           >
-            Identifiant unique (optionnel)
+            Username (optional)
           </label>
           <input
             id="profile-username"
             type="text"
-            placeholder="ex. cabinet_bucarest"
+            placeholder="e.g. bucharest_collector"
             value={username}
             onChange={(e) => setUsername(e.target.value)}
             className="w-full border border-stone-300 bg-white px-3 py-2 text-sm text-stone-950 focus:border-stone-700 focus:outline-none"
@@ -135,20 +136,20 @@ export function AccountProfileForm({
           htmlFor="profile-location"
           className="block font-mono text-[10px] uppercase tracking-[0.18em] text-stone-500"
         >
-          Ville / Pays
+          Town, city or country
         </label>
         <input
           id="profile-location"
           type="text"
-          placeholder="ex. Paris, Bucarest, Cracovie…"
+          placeholder="e.g. Paris, Bucharest or Kraków"
           value={location}
           onChange={(e) => setLocation(e.target.value)}
           className="w-full border border-stone-300 bg-white px-3 py-2 text-sm text-stone-950 focus:border-stone-700 focus:outline-none"
         />
         <p className="text-[11px] text-stone-500">
-          Signature publique sur les enchères :{" "}
+          Your bids appear as{" "}
           <span className="font-mono text-stone-800">
-            Collectionneur · {location.trim() || "Europe"}
+            Collector · {location.trim() || "Europe"}
           </span>
         </p>
       </div>
@@ -158,12 +159,12 @@ export function AccountProfileForm({
           htmlFor="profile-bio"
           className="block font-mono text-[10px] uppercase tracking-[0.18em] text-stone-500"
         >
-          Écoles, périodes &amp; recherches (Personal Shopper)
+          Collecting interests for your personal shopper
         </label>
         <textarea
           id="profile-bio"
           rows={3}
-          placeholder="Ex. Peintres roumains de l'école de Barbizon, gravures du XIXᵉ, symbolisme d'Europe centrale…"
+          placeholder="e.g. Art Nouveau furniture, nineteenth-century prints or vintage concert posters"
           value={bio}
           onChange={(e) => setBio(e.target.value)}
           className="w-full border border-stone-300 bg-white px-3 py-2 text-sm text-stone-950 focus:border-stone-700 focus:outline-none"
@@ -172,6 +173,7 @@ export function AccountProfileForm({
 
       {status && (
         <div
+          role={status.kind === "error" ? "alert" : "status"}
           className={`border px-3.5 py-2.5 text-xs ${
             status.kind === "success"
               ? "border-emerald-200 bg-emerald-50 text-emerald-900"
@@ -187,7 +189,7 @@ export function AccountProfileForm({
         disabled={saving}
         className="bg-stone-950 px-5 py-2.5 text-sm font-medium text-stone-50 transition-colors hover:bg-stone-800 disabled:opacity-50"
       >
-        {saving ? "Enregistrement..." : "Enregistrer le profil"}
+        {saving ? "Saving…" : "Save profile"}
       </button>
     </form>
   );

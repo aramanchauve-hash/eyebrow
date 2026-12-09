@@ -2,21 +2,15 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { isLotCategory, LOT_CATEGORIES, type LotCategory } from "@/lib/lot-categories";
+import { translateDatabaseMessage } from "@/lib/system-labels";
 import { createClient } from "@/lib/supabase/client";
 import type { VisualPalette } from "@/types/catalog";
-
-interface AuctionOption {
-  id: string;
-  title: string;
-  saleNumber: number;
-  endsAt: string;
-}
 
 interface SubmitArtworkFormProps {
   userId: string;
   sellerDisplayName: string;
   sellerLocation: string;
-  auctions: AuctionOption[];
 }
 
 interface PhotoSlot {
@@ -35,12 +29,12 @@ const ACCEPTED_MIME_TYPES = new Set([
 const MAX_FILE_BYTES = 8 * 1024 * 1024;
 
 const PALETTE_OPTIONS: { value: VisualPalette; label: string }[] = [
-  { value: "carpathian-ochre", label: "Ocres des Carpates (plein air)" },
-  { value: "barbizon-moss", label: "Gris & mousse de Barbizon" },
-  { value: "bucharest-anemone", label: "Carmin & carton gris (pastel)" },
-  { value: "salon-umber", label: "Encre & vergé (atelier / gravure)" },
-  { value: "krakow-gold", label: "Or & émeraude (Sécession)" },
-  { value: "prague-twilight", label: "Bleu crépusculaire (symbolisme)" },
+  { value: "carpathian-ochre", label: "Ochre" },
+  { value: "barbizon-moss", label: "Grey and moss green" },
+  { value: "bucharest-anemone", label: "Carmine and grey" },
+  { value: "salon-umber", label: "Umber" },
+  { value: "krakow-gold", label: "Gold and emerald" },
+  { value: "prague-twilight", label: "Twilight blue" },
 ];
 
 function createArtworkSlug(artistName: string, title: string): string {
@@ -70,32 +64,32 @@ export function SubmitArtworkForm({
   userId,
   sellerDisplayName,
   sellerLocation,
-  auctions,
 }: SubmitArtworkFormProps) {
   const router = useRouter();
   const previewUrlsRef = useRef<string[]>([]);
 
   const [slots, setSlots] = useState<PhotoSlot[]>([
     {
-      label: "1. Vue d'ensemble (face)",
-      hint: "Œuvre entière avec ou sans cadre",
+      label: "Overall view",
+      hint: "Photograph the whole piece against a clear background.",
       file: null,
       previewUrl: null,
     },
     {
-      label: "2. Détail / signature (optionnel)",
-      hint: "Touche, signature, date ou timbre d'atelier",
+      label: "Detail",
+      hint: "Take a close-up of a signature, maker’s mark or other identifying detail.",
       file: null,
       previewUrl: null,
     },
     {
-      label: "3. Verso & étiquettes (optionnel)",
-      hint: "Dos du panneau, châssis, cachets ou anciennes étiquettes",
+      label: "Back or underside",
+      hint: "Show any label, serial number or stamp.",
       file: null,
       previewUrl: null,
     },
   ]);
 
+  const [category, setCategory] = useState<LotCategory | "">("");
   const [artistName, setArtistName] = useState("");
   const [artistDates, setArtistDates] = useState("");
   const [title, setTitle] = useState("");
@@ -110,7 +104,6 @@ export function SubmitArtworkForm({
   const [visualPalette, setVisualPalette] =
     useState<VisualPalette>("carpathian-ochre");
 
-  const [auctionId, setAuctionId] = useState<string>(auctions[0]?.id ?? "");
   const [estimateLowEur, setEstimateLowEur] = useState("1500");
   const [estimateHighEur, setEstimateHighEur] = useState("2200");
   const [startingPriceEur, setStartingPriceEur] = useState("1200");
@@ -133,12 +126,12 @@ export function SubmitArtworkForm({
     if (file) {
       if (!ACCEPTED_MIME_TYPES.has(file.type)) {
         setErrorMsg(
-          "Format non pris en charge. Utilisez JPEG, PNG, WebP ou AVIF."
+          "Choose a JPEG, PNG, WebP or AVIF image."
         );
         return;
       }
       if (file.size > MAX_FILE_BYTES) {
-        setErrorMsg("Chaque photo doit peser au maximum 8 Mo.");
+        setErrorMsg("Each photograph must be 8 MB or smaller.");
         return;
       }
     }
@@ -163,6 +156,11 @@ export function SubmitArtworkForm({
     event.preventDefault();
     setErrorMsg(null);
 
+    if (!category) {
+      setErrorMsg("Choose a category for your piece.");
+      return;
+    }
+
     const low = Number.parseInt(estimateLowEur, 10);
     const high = Number.parseInt(estimateHighEur, 10);
     const start = Number.parseInt(startingPriceEur, 10);
@@ -171,28 +169,41 @@ export function SubmitArtworkForm({
       : null;
 
     if (!Number.isFinite(low) || low <= 0) {
-      setErrorMsg("L'estimation basse doit être un montant positif en euros.");
+      setErrorMsg("Enter a low estimate greater than zero in euros.");
       return;
     }
     if (!Number.isFinite(high) || high < low) {
       setErrorMsg(
-        "L'estimation haute doit être supérieure ou égale à l'estimation basse."
+        "The high estimate must be at least as much as the low estimate."
       );
       return;
     }
     if (!Number.isFinite(start) || start <= 0) {
-      setErrorMsg("La mise à prix doit être un montant positif en euros.");
+      setErrorMsg("Enter an opening bid greater than zero in euros.");
       return;
     }
     if (reserve !== null && (!Number.isFinite(reserve) || reserve < start)) {
       setErrorMsg(
-        "Le prix de réserve (optionnel) doit être au moins égal à la mise à prix."
+        "The reserve, if you set one, must be at least as much as the opening bid."
       );
       return;
     }
 
     setSubmitting(true);
     const supabase = createClient();
+    const { error: schemaError } = await supabase
+      .from("artworks")
+      .select("id, category")
+      .limit(0);
+    if (schemaError) {
+      const missingCategoryColumn = ["42703", "PGRST204"].includes(schemaError.code)
+        && /category/.test(`${schemaError.message} ${schemaError.details ?? ""}`);
+      setErrorMsg(missingCategoryColumn
+        ? "The catalogue category field is missing. Apply all outstanding catalogue migrations through 0014 before accepting new submissions."
+        : `Unable to verify the catalogue setup. ${translateDatabaseMessage(schemaError.message)}`);
+      setSubmitting(false);
+      return;
+    }
     const slug = createArtworkSlug(artistName, title);
     const uploadedUrls: string[] = [];
 
@@ -212,7 +223,7 @@ export function SubmitArtworkForm({
 
       if (uploadError) {
         setErrorMsg(
-          `Erreur lors de l'envoi de la photo ${idx + 1} : ${uploadError.message}`
+          `Could not upload photograph ${idx + 1}. ${translateDatabaseMessage(uploadError.message)}`
         );
         setSubmitting(false);
         return;
@@ -229,9 +240,10 @@ export function SubmitArtworkForm({
 
     const { error: insertError } = await supabase.from("artworks").insert({
       slug,
-      auction_id: auctionId || null,
+      category,
+      auction_id: null,
       seller_id: userId,
-      seller_label: `Collection particulière · ${sellerDisplayName}`,
+      seller_label: `Private collection · ${sellerDisplayName}`,
       seller_location: sellerLocation || "Europe",
       artist_name: artistName.trim(),
       artist_dates: artistDates.trim() || null,
@@ -254,7 +266,7 @@ export function SubmitArtworkForm({
     });
 
     if (insertError) {
-      setErrorMsg(insertError.message);
+      setErrorMsg(translateDatabaseMessage(insertError.message));
       setSubmitting(false);
       return;
     }
@@ -265,16 +277,15 @@ export function SubmitArtworkForm({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-10">
-      {/* 1. Photographies */}
+      {/* Photographs */}
       <section className="space-y-4 border border-stone-200 bg-white p-6">
         <div className="border-b border-stone-100 pb-3">
           <h2 className="font-serif text-2xl font-medium text-stone-950">
-            Photographies de l&apos;œuvre
+            Photographs of your piece
           </h2>
           <p className="mt-1 text-xs text-stone-500">
-            Formats acceptés : JPEG, PNG, WebP, AVIF (8 Mo max par photo).
-            Elles sont stockées dans votre espace Supabase Storage et alimentent
-            les 3 vues de la fiche lot.
+            Add up to three photographs in JPEG, PNG, WebP or AVIF format,
+            up to 8 MB each.
           </p>
         </div>
 
@@ -308,14 +319,15 @@ export function SubmitArtworkForm({
                     onClick={() => handleFileChange(index, null)}
                     className="font-mono text-[10px] uppercase tracking-wider text-stone-600 underline underline-offset-4 hover:text-stone-950"
                   >
-                    Retirer la photo
+                    Remove photograph
                   </button>
                 </div>
               ) : (
                 <label className="mt-4 flex aspect-[4/3] cursor-pointer flex-col items-center justify-center border border-dashed border-stone-300 bg-white px-3 text-center text-xs text-stone-500 transition-colors hover:border-stone-500 hover:text-stone-800">
-                  <span>Choisir une image</span>
+                  <span>Choose an image</span>
                   <input
                     type="file"
+                    aria-label={`Choose an image for ${slot.label.toLowerCase()}`}
                     accept="image/jpeg,image/png,image/webp,image/avif"
                     onChange={(e) => handleFileChange(index, e.target.files)}
                     className="sr-only"
@@ -331,7 +343,7 @@ export function SubmitArtworkForm({
             htmlFor="sell-palette"
             className="block font-mono text-[10px] uppercase tracking-[0.18em] text-stone-500"
           >
-            Teinte de passe-partout / planche de repli (si sans photo)
+            Listing colour if no photograph is available
           </label>
           <select
             id="sell-palette"
@@ -348,12 +360,36 @@ export function SubmitArtworkForm({
         </div>
       </section>
 
-      {/* 2. Identification & cartel */}
+      {/* Catalogue details */}
       <section className="space-y-5 border border-stone-200 bg-white p-6">
         <div className="border-b border-stone-100 pb-3">
           <h2 className="font-serif text-2xl font-medium text-stone-950">
-            Identification &amp; cartel technique
+            Describe your piece
           </h2>
+        </div>
+
+        <div className="space-y-1.5 sm:max-w-md">
+          <label
+            htmlFor="sell-category"
+            className="block font-mono text-[10px] uppercase tracking-[0.18em] text-stone-500"
+          >
+            Category *
+          </label>
+          <select
+            id="sell-category"
+            required
+            value={category}
+            onChange={(event) => {
+              const value = event.target.value;
+              setCategory(isLotCategory(value) ? value : "");
+            }}
+            className="w-full border border-stone-300 bg-white px-3 py-2 text-sm text-stone-950 focus:border-stone-700 focus:outline-none"
+          >
+            <option value="" disabled>Choose a category</option>
+            {LOT_CATEGORIES.map(({ value, label }) => (
+              <option key={value} value={value}>{label}</option>
+            ))}
+          </select>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
@@ -362,13 +398,13 @@ export function SubmitArtworkForm({
               htmlFor="sell-artist"
               className="block font-mono text-[10px] uppercase tracking-[0.18em] text-stone-500"
             >
-              Artiste / Attribution *
+              Creator, maker or publisher *
             </label>
             <input
               id="sell-artist"
               type="text"
               required
-              placeholder="ex. Gheorghe Petrașcu"
+              placeholder="Name, brand or ‘unknown’"
               value={artistName}
               onChange={(e) => setArtistName(e.target.value)}
               className="w-full border border-stone-300 bg-white px-3 py-2 text-sm text-stone-950 focus:border-stone-700 focus:outline-none"
@@ -380,12 +416,12 @@ export function SubmitArtworkForm({
               htmlFor="sell-dates"
               className="block font-mono text-[10px] uppercase tracking-[0.18em] text-stone-500"
             >
-              Dates de l&apos;artiste
+              Maker’s dates of birth and death or years active
             </label>
             <input
               id="sell-dates"
               type="text"
-              placeholder="ex. 1872–1949"
+              placeholder="e.g. 1872–1949"
               value={artistDates}
               onChange={(e) => setArtistDates(e.target.value)}
               className="w-full border border-stone-300 bg-white px-3 py-2 text-sm text-stone-950 focus:border-stone-700 focus:outline-none"
@@ -399,13 +435,13 @@ export function SubmitArtworkForm({
               htmlFor="sell-title"
               className="block font-mono text-[10px] uppercase tracking-[0.18em] text-stone-500"
             >
-              Titre de l&apos;œuvre *
+              Piece or model name *
             </label>
             <input
               id="sell-title"
               type="text"
               required
-              placeholder="ex. Maison bleue à Târgoviște"
+              placeholder="e.g. Walnut armchair or signed football shirt"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               className="w-full border border-stone-300 bg-white px-3 py-2 text-sm text-stone-950 focus:border-stone-700 focus:outline-none"
@@ -417,13 +453,13 @@ export function SubmitArtworkForm({
               htmlFor="sell-year"
               className="block font-mono text-[10px] uppercase tracking-[0.18em] text-stone-500"
             >
-              Datation *
+              Date made *
             </label>
             <input
               id="sell-year"
               type="text"
               required
-              placeholder="ex. vers 1926"
+              placeholder="e.g. circa 1926"
               value={yearCreated}
               onChange={(e) => setYearCreated(e.target.value)}
               className="w-full border border-stone-300 bg-white px-3 py-2 text-sm text-stone-950 focus:border-stone-700 focus:outline-none"
@@ -437,13 +473,13 @@ export function SubmitArtworkForm({
               htmlFor="sell-origin"
               className="block font-mono text-[10px] uppercase tracking-[0.18em] text-stone-500"
             >
-              Pays / Aire géographique *
+              Country or region of origin *
             </label>
             <input
               id="sell-origin"
               type="text"
               required
-              placeholder="ex. Roumanie, Pologne, Turquie…"
+              placeholder="e.g. Romania, Poland or Türkiye"
               value={originCountry}
               onChange={(e) => setOriginCountry(e.target.value)}
               className="w-full border border-stone-300 bg-white px-3 py-2 text-sm text-stone-950 focus:border-stone-700 focus:outline-none"
@@ -455,12 +491,12 @@ export function SubmitArtworkForm({
               htmlFor="sell-school"
               className="block font-mono text-[10px] uppercase tracking-[0.18em] text-stone-500"
             >
-              École / Mouvement
+              Style, school or movement
             </label>
             <input
               id="sell-school"
               type="text"
-              placeholder="ex. École de Bucarest, Jeune Pologne…"
+              placeholder="e.g. Art Nouveau or the Bucharest School"
               value={schoolMovement}
               onChange={(e) => setSchoolMovement(e.target.value)}
               className="w-full border border-stone-300 bg-white px-3 py-2 text-sm text-stone-950 focus:border-stone-700 focus:outline-none"
@@ -474,13 +510,13 @@ export function SubmitArtworkForm({
               htmlFor="sell-medium"
               className="block font-mono text-[10px] uppercase tracking-[0.18em] text-stone-500"
             >
-              Technique &amp; support *
+              Materials and technique *
             </label>
             <input
               id="sell-medium"
               type="text"
               required
-              placeholder="ex. Huile sur carton entoilé"
+              placeholder="e.g. Carved walnut or oil on canvas"
               value={medium}
               onChange={(e) => setMedium(e.target.value)}
               className="w-full border border-stone-300 bg-white px-3 py-2 text-sm text-stone-950 focus:border-stone-700 focus:outline-none"
@@ -492,13 +528,13 @@ export function SubmitArtworkForm({
               htmlFor="sell-dimensions"
               className="block font-mono text-[10px] uppercase tracking-[0.18em] text-stone-500"
             >
-              Dimensions (hors / avec cadre) *
+              Dimensions in cm *
             </label>
             <input
               id="sell-dimensions"
               type="text"
               required
-              placeholder="ex. 27 × 35 cm (41 × 49 cm encadré)"
+              placeholder="Height × width, with depth where relevant"
               value={dimensions}
               onChange={(e) => setDimensions(e.target.value)}
               className="w-full border border-stone-300 bg-white px-3 py-2 text-sm text-stone-950 focus:border-stone-700 focus:outline-none"
@@ -507,15 +543,15 @@ export function SubmitArtworkForm({
         </div>
       </section>
 
-      {/* 3. Provenance & Conservation */}
+      {/* Provenance and condition */}
       <section className="space-y-5 border border-stone-200 bg-white p-6">
         <div className="border-b border-stone-100 pb-3">
           <h2 className="font-serif text-2xl font-medium text-stone-950">
-            Provenance, état &amp; regard curatorial
+            Provenance, condition and history
           </h2>
           <p className="mt-1 text-xs text-stone-500">
-            Séparez les étapes de provenance par un point-virgule (<code>;</code>)
-            pour générer automatiquement la frise chronologique sur la fiche lot.
+            Separate each stage of the piece’s ownership with a semicolon
+            (<code>;</code>) so it appears on the catalogue timeline.
           </p>
         </div>
 
@@ -524,13 +560,13 @@ export function SubmitArtworkForm({
             htmlFor="sell-provenance"
             className="block font-mono text-[10px] uppercase tracking-[0.18em] text-stone-500"
           >
-            Historique de provenance *
+            Ownership history *
           </label>
           <textarea
             id="sell-provenance"
             rows={3}
             required
-            placeholder="Atelier de l'artiste ; collection Dr. N. Ionescu, Bucarest (vers 1938) ; collection privée actuelle."
+            placeholder="How did you acquire the piece? Include places, dates and any records you have."
             value={provenance}
             onChange={(e) => setProvenance(e.target.value)}
             className="w-full border border-stone-300 bg-white px-3 py-2 text-sm text-stone-950 focus:border-stone-700 focus:outline-none"
@@ -542,13 +578,13 @@ export function SubmitArtworkForm({
             htmlFor="sell-condition"
             className="block font-mono text-[10px] uppercase tracking-[0.18em] text-stone-500"
           >
-            Rapport d&apos;état &amp; restaurations connues *
+            Condition and known repairs or restoration *
           </label>
           <textarea
             id="sell-condition"
             rows={2}
             required
-            placeholder="Couche picturale saine, vernis homogène, infime usure en feuillure."
+            placeholder="Describe any wear, original parts and repairs you know about."
             value={conditionReport}
             onChange={(e) => setConditionReport(e.target.value)}
             className="w-full border border-stone-300 bg-white px-3 py-2 text-sm text-stone-950 focus:border-stone-700 focus:outline-none"
@@ -560,13 +596,13 @@ export function SubmitArtworkForm({
             htmlFor="sell-note"
             className="block font-mono text-[10px] uppercase tracking-[0.18em] text-stone-500"
           >
-            Présentation de l&apos;œuvre (pour la lecture curatoriale) *
+            About the piece *
           </label>
           <textarea
             id="sell-note"
             rows={3}
             required
-            placeholder="Pourquoi cette pièce mérite d'entrer dans la vente : contexte, touche, rareté sur le marché…"
+            placeholder="Tell us its story. For memorabilia, name the team, performer or event if known."
             value={curatorNote}
             onChange={(e) => setCuratorNote(e.target.value)}
             className="w-full border border-stone-300 bg-white px-3 py-2 text-sm text-stone-950 focus:border-stone-700 focus:outline-none"
@@ -574,34 +610,16 @@ export function SubmitArtworkForm({
         </div>
       </section>
 
-      {/* 4. Vente souhaitée & estimations */}
+      {/* Estimate and opening bid */}
       <section className="space-y-5 border border-stone-200 bg-white p-6">
         <div className="border-b border-stone-100 pb-3">
           <h2 className="font-serif text-2xl font-medium text-stone-950">
-            Orientation &amp; estimation proposée
+            Estimate and opening bid
           </h2>
-        </div>
-
-        <div className="space-y-1.5">
-          <label
-            htmlFor="sell-auction"
-            className="block font-mono text-[10px] uppercase tracking-[0.18em] text-stone-500"
-          >
-            Vente thématique souhaitée
-          </label>
-          <select
-            id="sell-auction"
-            value={auctionId}
-            onChange={(e) => setAuctionId(e.target.value)}
-            className="w-full border border-stone-300 bg-white px-3 py-2 text-sm text-stone-950 focus:border-stone-700 focus:outline-none"
-          >
-            {auctions.map((a) => (
-              <option key={a.id} value={a.id}>
-                Vente N° {String(a.saleNumber).padStart(2, "0")} — {a.title}
-              </option>
-            ))}
-            <option value="">À orienter par le comité curatorial</option>
-          </select>
+          <p className="mt-1 text-xs text-stone-500">
+            Enter amounts for this piece only. If a curator accepts it, bidding
+            opens immediately and closes seven days later.
+          </p>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-4">
@@ -610,7 +628,7 @@ export function SubmitArtworkForm({
               htmlFor="sell-est-low"
               className="block font-mono text-[10px] uppercase tracking-[0.18em] text-stone-500"
             >
-              Estimation basse (€) *
+              Low estimate (€) *
             </label>
             <input
               id="sell-est-low"
@@ -628,7 +646,7 @@ export function SubmitArtworkForm({
               htmlFor="sell-est-high"
               className="block font-mono text-[10px] uppercase tracking-[0.18em] text-stone-500"
             >
-              Estimation haute (€) *
+              High estimate (€) *
             </label>
             <input
               id="sell-est-high"
@@ -646,7 +664,7 @@ export function SubmitArtworkForm({
               htmlFor="sell-start"
               className="block font-mono text-[10px] uppercase tracking-[0.18em] text-stone-500"
             >
-              Mise à prix (€) *
+              Opening bid (€) *
             </label>
             <input
               id="sell-start"
@@ -664,13 +682,13 @@ export function SubmitArtworkForm({
               htmlFor="sell-reserve"
               className="block font-mono text-[10px] uppercase tracking-[0.18em] text-stone-500"
             >
-              Prix de réserve (€)
+              Reserve price (€)
             </label>
             <input
               id="sell-reserve"
               type="number"
               min={50}
-              placeholder="Optionnel"
+              placeholder="Optional"
               value={reservePriceEur}
               onChange={(e) => setReservePriceEur(e.target.value)}
               className="w-full border border-stone-300 bg-white px-3 py-2 font-mono text-sm text-stone-950 focus:border-stone-700 focus:outline-none"
@@ -687,8 +705,8 @@ export function SubmitArtworkForm({
 
       <div className="flex flex-wrap items-center justify-between gap-4 border-t border-stone-200 pt-6">
         <p className="text-xs text-stone-500">
-          Votre œuvre entrera d&apos;abord en file de curation (statut{" "}
-          <code>pending_curation</code>) avant publication au catalogue.
+          Our team will review your submission. You can follow its progress
+          in your account.
         </p>
         <button
           type="submit"
@@ -696,8 +714,8 @@ export function SubmitArtworkForm({
           className="bg-stone-950 px-7 py-3 text-sm font-medium text-stone-50 transition-colors hover:bg-stone-800 disabled:opacity-50"
         >
           {submitting
-            ? "Envoi des photos et du dossier..."
-            : "Soumettre à la curation →"}
+            ? "Sending your submission…"
+            : "Submit for review"}
         </button>
       </div>
     </form>

@@ -32,6 +32,7 @@ interface JoinedBidRow {
   amount_eur: number;
   created_at: string;
   artwork_id: string;
+  auction_round: number;
   artworks: {
     slug: string;
     lot_number: number;
@@ -39,38 +40,51 @@ interface JoinedBidRow {
     artist_name: string;
     current_bid_eur: number | null;
     status: string;
+    auction_round: number;
+  } | null;
+}
+
+interface JoinedAuctionWinRow {
+  id: string;
+  price_eur: number | null;
+  created_at: string;
+  artworks: {
+    slug: string;
+    lot_number: number;
+    title: string;
+    artist_name: string;
   } | null;
 }
 
 const ROLE_LABELS: Record<string, string> = {
-  collector: "Collectionneur",
-  curator: "Curateur accrédité",
-  admin: "Direction curatoriale",
+  collector: "Collector",
+  curator: "Accredited curator",
+  admin: "Curatorial director",
 };
 
 const CONSIGNMENT_BADGES: Record<string, { label: string; classes: string }> = {
   pending_curation: {
-    label: "En attente de curation",
+    label: "Awaiting review",
     classes: "bg-amber-50 text-amber-900",
   },
   approved: {
-    label: "Validé",
+    label: "Approved",
     classes: "bg-emerald-50 text-emerald-900",
   },
   active: {
-    label: "Aux enchères",
+    label: "Auction opened",
     classes: "bg-emerald-50 text-emerald-900",
   },
   sold: {
-    label: "Adjugé",
+    label: "Sold",
     classes: "bg-stone-900 text-stone-50",
   },
   rejected: {
-    label: "Complément demandé",
+    label: "More information requested",
     classes: "bg-red-50 text-red-900",
   },
   unsold: {
-    label: "Non adjugé",
+    label: "Unsold",
     classes: "bg-stone-100 text-stone-700",
   },
 };
@@ -98,10 +112,10 @@ async function AccountContent({
   if (!supabase) {
     return (
       <SupabaseRequiredPage
-        eyebrow="Espace collectionneur"
-        title="Mon espace"
-        description="Profil, collection, offres de rachat, œuvres déposées et enchères en cours : cet espace se construit à partir de votre compte collectionneur."
-        feature="L'espace collectionneur"
+        eyebrow="Collector account"
+        title="My account"
+        description="Manage your profile, collection, direct offers, individual submissions and bids from your collector account."
+        feature="The collector account"
       />
     );
   }
@@ -120,6 +134,7 @@ async function AccountContent({
     { data: submittedArtworks },
     { data: ownedArtworks },
     { data: rawBuyoutOffers },
+    { data: rawAuctionWins },
   ] = await Promise.all([
     supabase
       .from("profiles")
@@ -131,7 +146,7 @@ async function AccountContent({
     supabase
       .from("bids")
       .select(
-        "id, amount_eur, created_at, artwork_id, artworks(slug, lot_number, title, artist_name, current_bid_eur, status)"
+        "id, amount_eur, created_at, artwork_id, auction_round, artworks(slug, lot_number, title, artist_name, current_bid_eur, status, auction_round)"
       )
       .eq("bidder_id", user.id)
       .order("created_at", { ascending: false })
@@ -159,6 +174,14 @@ async function AccountContent({
       .or(`buyer_id.eq.${user.id},seller_id.eq.${user.id}`)
       .order("created_at", { ascending: false })
       .limit(30),
+    supabase
+      .from("ownership_events")
+      .select(
+        "id, price_eur, created_at, artworks(slug, lot_number, title, artist_name)"
+      )
+      .eq("event_type", "auction_won")
+      .eq("to_user_id", user.id)
+      .order("created_at", { ascending: false }),
   ]);
 
   const rawOfferRows = (rawBuyoutOffers ?? []) as unknown as JoinedBuyoutOfferRow[];
@@ -197,9 +220,9 @@ async function AccountContent({
       id: row.id,
       artworkId: row.artwork_id,
       artworkSlug: row.artworks?.slug ?? "",
-      artworkTitle: row.artworks?.title ?? "Œuvre eyebrow",
-      artistName: row.artworks?.artist_name ?? "Artiste",
-      counterpartyName: cp?.display_name ?? "Collectionneur",
+      artworkTitle: row.artworks?.title ?? "eyebrow piece",
+      artistName: row.artworks?.artist_name ?? "Creator or maker",
+      counterpartyName: cp?.display_name ?? "Collector",
       counterpartyUsername: cp?.username ?? null,
       amountEur: row.amount_eur,
       counterAmountEur: row.counter_amount_eur,
@@ -234,6 +257,8 @@ async function AccountContent({
 
   for (const row of (rawBids ?? []) as unknown as JoinedBidRow[]) {
     if (!row.artworks) continue;
+    // A previous auction round must not look like a bid on a relisted lot.
+    if ((row.auction_round ?? 1) !== (row.artworks.auction_round ?? 1)) continue;
     const existing = lotMap.get(row.artwork_id);
     if (!existing || row.amount_eur > existing.myMaxBid) {
       lotMap.set(row.artwork_id, {
@@ -252,30 +277,32 @@ async function AccountContent({
   const participatedLots = Array.from(lotMap.values());
   const consignments = submittedArtworks ?? [];
   const ownedLots = ownedArtworks ?? [];
+  const auctionWins = ((rawAuctionWins ?? []) as unknown as JoinedAuctionWinRow[])
+    .filter((win) => win.artworks !== null);
   const displayName =
     profile?.display_name ??
     (typeof user.user_metadata?.display_name === "string"
       ? user.user_metadata.display_name
       : null) ??
     user.email?.split("@")[0] ??
-    "Collectionneur";
+    "Collector";
   const location =
     profile?.location ??
     (typeof user.user_metadata?.location === "string"
       ? user.user_metadata.location
       : "");
   const role = profile?.role ?? "collector";
-  const roleLabel = ROLE_LABELS[role] ?? "Collectionneur";
+  const roleLabel = ROLE_LABELS[role] ?? "Collector";
   const canCurate = role === "curator" || role === "admin";
 
   return (
     <div className="mx-auto max-w-5xl space-y-10 px-6 py-12 sm:px-10">
       {submitted === "1" && (
         <div className="border border-emerald-200 bg-emerald-50 px-5 py-4 text-sm text-emerald-950">
-          <strong>Dossier transmis à la salle de curation.</strong> Votre œuvre
-          apparaît ci-dessous ; dès sa validation par un curateur, vous
-          recevrez <strong>+10 pts de réputation</strong> et elle entrera dans
-          le catalogue des enchères.
+          <strong>We’ve received your submission.</strong>{" "}
+          Track its progress under ‘My submissions’. If we accept your piece,
+          we’ll list it as an individual lot and award you
+          <strong> 10 reputation points</strong>.
         </div>
       )}
 
@@ -287,7 +314,7 @@ async function AccountContent({
               {roleLabel}
             </span>
             <span className="rounded-full border border-stone-300 px-2.5 py-0.5 text-stone-600">
-              Réputation : {profile?.reputation_score ?? 0} pts
+              {profile?.reputation_score ?? 0} reputation points
             </span>
           </div>
 
@@ -296,9 +323,9 @@ async function AccountContent({
           </h1>
 
           <p className="text-xs text-stone-500">
-            {user.email} · Signature en vente :{" "}
+            {user.email} · Bidding as{" "}
             <span className="font-mono text-stone-800">
-              Collectionneur · {location || "Europe"}
+              Collector · {location || "Europe"}
             </span>
           </p>
         </div>
@@ -309,7 +336,7 @@ async function AccountContent({
               href={`/u/${profile.username}`}
               className="border border-stone-900 bg-stone-950 px-4 py-2 text-xs font-medium text-stone-50 transition-colors hover:bg-stone-800"
             >
-              Ma vitrine @{profile.username} →
+              My public profile @{profile.username} →
             </Link>
           )}
           {canCurate && (
@@ -317,7 +344,7 @@ async function AccountContent({
               href="/curation"
               className="border border-amber-700/40 bg-amber-50 px-4 py-2 text-xs font-medium text-amber-950 transition-colors hover:border-amber-700"
             >
-              Salle de curation →
+              Curator workspace →
             </Link>
           )}
           <form action="/auth/signout" method="post">
@@ -325,25 +352,66 @@ async function AccountContent({
               type="submit"
               className="border border-stone-300 bg-white px-4 py-2 text-xs font-medium text-stone-800 transition-colors hover:border-stone-600 hover:text-stone-950"
             >
-              Se déconnecter
+              Sign out
             </button>
           </form>
         </div>
       </section>
+
+      {auctionWins.length > 0 && (
+        <section className="space-y-4 border border-emerald-200 bg-emerald-50/40 p-6">
+          <div className="border-b border-emerald-200/70 pb-3">
+            <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-emerald-800">
+              Auction results
+            </p>
+            <h2 className="mt-1 font-serif text-2xl font-medium text-stone-950">
+              Lots I’ve won ({auctionWins.length})
+            </h2>
+            <p className="mt-2 text-sm text-stone-700">
+              We use UPS to ship the lots you win.
+            </p>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            {auctionWins.map((win) => (
+              <Link
+                key={win.id}
+                href={`/artworks/${win.artworks!.slug}`}
+                className="border border-emerald-200 bg-white p-4 transition-colors hover:border-emerald-500"
+              >
+                <p className="font-mono text-[10px] uppercase tracking-wider text-stone-500">
+                  Lot {String(win.artworks!.lot_number).padStart(2, "0")} · Won at auction
+                </p>
+                <h3 className="mt-2 font-serif text-xl font-medium text-stone-950">
+                  {win.artworks!.title}
+                </h3>
+                <p className="font-serif text-base italic text-stone-700">
+                  {win.artworks!.artist_name}
+                </p>
+                <div className="mt-4 flex items-center justify-between border-t border-stone-100 pt-3 font-mono text-xs">
+                  <span className="text-stone-500">Hammer price</span>
+                  <span className="font-medium text-stone-950">
+                    {win.price_eur === null ? "Not recorded" : formatEuro(win.price_eur)} →
+                  </span>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
 
       {ownedLots.length > 0 && (
         <section className="space-y-4 border border-emerald-200 bg-emerald-50/40 p-6">
           <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-emerald-200/70 pb-3">
             <div>
               <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-emerald-800">
-                Pièces conservées chez vous
+                Pieces you own
               </p>
               <h2 className="mt-1 font-serif text-2xl font-medium text-stone-950">
-                Ma collection ({ownedLots.length})
+                My collection ({ownedLots.length})
               </h2>
             </div>
             <span className="font-mono text-[11px] text-stone-600">
-              Cliquez sur une pièce pour régler vos offres ou relancer une enchère
+              Open a piece to manage direct offers or relist it as an individual lot
             </span>
           </div>
 
@@ -356,7 +424,7 @@ async function AccountContent({
               >
                 <div className="space-y-1">
                   <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-wider text-stone-500">
-                    <span>Pièce {String(lot.lot_number).padStart(2, "0")}</span>
+                    <span>Piece {String(lot.lot_number).padStart(2, "0")}</span>
                     <span
                       className={
                         lot.open_to_offers
@@ -364,7 +432,7 @@ async function AccountContent({
                           : "rounded-full bg-stone-200 px-2 py-0.5 text-stone-700"
                       }
                     >
-                      {lot.open_to_offers ? "Ouverte aux offres" : "Hors marché"}
+                      {lot.open_to_offers ? "Open to offers" : "Not open to offers"}
                     </span>
                   </div>
                   <p className="font-serif text-xl font-medium text-stone-950">
@@ -376,7 +444,7 @@ async function AccountContent({
                 </div>
 
                 <div className="mt-4 flex items-center justify-between border-t border-stone-100 pt-3 font-mono text-xs">
-                  <span className="text-stone-500">Dernier prix</span>
+                  <span className="text-stone-500">Last sale price</span>
                   <span className="font-medium text-stone-950">
                     {formatEuro(
                       lot.last_sale_price_eur ??
@@ -413,23 +481,23 @@ async function AccountContent({
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-100 pb-3">
               <div>
                 <h2 className="font-serif text-2xl font-medium text-stone-950">
-                  Mes œuvres déposées
+                  My submissions
                 </h2>
                 <p className="mt-1 text-xs text-stone-500">
-                  Suivi de vos propositions soumises à la curation.
+                  Track each piece you have submitted for review.
                 </p>
               </div>
               <Link
                 href="/sell"
                 className="bg-stone-950 px-4 py-2 text-xs font-medium text-stone-50 transition-colors hover:bg-stone-800"
               >
-                + Proposer une œuvre
+                + Submit a piece
               </Link>
             </div>
 
             {consignments.length === 0 ? (
               <p className="py-2 text-sm text-stone-600">
-                Vous n&apos;avez pas encore proposé d&apos;œuvre à la vente.
+                You haven’t submitted a piece for sale yet.
               </p>
             ) : (
               <ul className="divide-y divide-stone-100">
@@ -475,7 +543,7 @@ async function AccountContent({
 
                       {item.rejection_reason && (
                         <p className="border-l-2 border-red-300 bg-red-50/70 px-3 py-2 text-xs text-red-900">
-                          Retour curatorial : {item.rejection_reason}
+                          Curator’s feedback · {item.rejection_reason}
                         </p>
                       )}
                     </li>
@@ -489,21 +557,21 @@ async function AccountContent({
         <aside className="space-y-4 border border-stone-200 bg-white p-6 lg:col-span-5">
           <div className="border-b border-stone-100 pb-3">
             <h2 className="font-serif text-2xl font-medium text-stone-950">
-              Mes enchères en cours
+              My bids
             </h2>
             <p className="mt-1 text-xs text-stone-500">
-              Suivi de vos positions sur les lots du catalogue.
+              See where your bids stand on each lot.
             </p>
           </div>
 
           {participatedLots.length === 0 ? (
             <div className="space-y-3 py-4 text-sm text-stone-600">
-              <p>Vous n&apos;avez pas encore posé d&apos;enchère.</p>
+              <p>You haven’t placed a bid yet.</p>
               <Link
                 href="/#lots"
                 className="inline-block font-mono text-[11px] uppercase tracking-wider text-stone-950 underline underline-offset-4"
               >
-                Parcourir les lots ouverts →
+                Browse open lots →
               </Link>
             </div>
           ) : (
@@ -511,24 +579,19 @@ async function AccountContent({
               {participatedLots.map((item) => {
                 const isLeading =
                   item.currentBid !== null && item.myMaxBid >= item.currentBid;
-                const isWon = item.status === "sold" && isLeading;
                 const isClosed =
                   item.status === "sold" || item.status === "unsold";
 
-                const badgeClasses = isWon
-                  ? "bg-stone-950 text-stone-50"
-                  : isClosed
+                const badgeClasses = isClosed
                     ? "bg-stone-100 text-stone-700"
                     : isLeading
                       ? "bg-emerald-50 text-emerald-900"
                       : "bg-amber-50 text-amber-900";
-                const badgeLabel = isWon
-                  ? "Remporté"
-                  : isClosed
-                    ? "Clôturé"
+                const badgeLabel = isClosed
+                    ? "Closed"
                     : isLeading
-                      ? "En tête"
-                      : "Surenchéri";
+                      ? "Leading"
+                      : "Outbid";
 
                 return (
                   <li key={item.artworkId} className="py-3.5 first:pt-1 last:pb-1">
@@ -551,9 +614,9 @@ async function AccountContent({
                         <span className="italic">{item.title}</span>
                       </p>
                       <div className="flex items-center justify-between font-mono text-xs text-stone-600">
-                        <span>Votre offre : {formatEuro(item.myMaxBid)}</span>
+                        <span>Your bid {formatEuro(item.myMaxBid)}</span>
                         <span>
-                          Actuel :{" "}
+                          Current bid{" "}
                           {item.currentBid !== null
                             ? formatEuro(item.currentBid)
                             : "—"}

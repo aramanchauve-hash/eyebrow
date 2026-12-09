@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { formatEuro } from "@/lib/data/catalog";
+import { translateDatabaseMessage } from "@/lib/system-labels";
 import { createClient } from "@/lib/supabase/client";
 import type { ArtworkLot, BuyoutOfferEntry, BuyoutOfferStatus } from "@/types/catalog";
 
@@ -12,7 +13,6 @@ interface BuyoutOfferPanelProps {
   currentUserId: string | null;
   lastSalePriceEur: number | null;
   supabaseConfigured: boolean;
-  onArtworkMutated?: () => Promise<void> | void;
 }
 
 interface DbBuyoutOfferRow {
@@ -50,9 +50,10 @@ export function BuyoutOfferPanel({
   currentUserId,
   lastSalePriceEur,
   supabaseConfigured,
-  onArtworkMutated,
 }: BuyoutOfferPanelProps) {
   const router = useRouter();
+  const amountId = useId();
+  const noteId = useId();
   const basePrice =
     lastSalePriceEur ??
     artwork.lastSalePriceEur ??
@@ -61,11 +62,7 @@ export function BuyoutOfferPanel({
     artwork.startingPriceEur;
   const suggestedOffer = Math.round((basePrice * 1.15) / 50) * 50;
 
-  const [openToOffersOverride, setOpenToOffersOverride] = useState<
-    boolean | null
-  >(null);
-  const openToOffers =
-    openToOffersOverride ?? artwork.openToOffers !== false;
+  const openToOffers = artwork.openToOffers === true;
   const ownerId = artwork.ownerId ?? artwork.winnerId ?? null;
   const [offers, setOffers] = useState<BuyoutOfferEntry[]>([]);
   const [amountInput, setAmountInput] = useState(String(suggestedOffer));
@@ -76,7 +73,6 @@ export function BuyoutOfferPanel({
     String(Math.max(100, Math.round((basePrice * 0.9) / 50) * 50))
   );
   const [relistReserveInput, setRelistReserveInput] = useState("");
-  const [relistDays, setRelistDays] = useState(7);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<{
     type: "success" | "error";
@@ -85,45 +81,41 @@ export function BuyoutOfferPanel({
 
   const isOwner = Boolean(currentUserId && ownerId && currentUserId === ownerId);
 
-  const fetchOffers = useCallback(async (): Promise<BuyoutOfferEntry[]> => {
-    if (!supabaseConfigured || !currentUserId) {
-      return [];
-    }
+  const queryVersion = useRef(0);
+  const reloadOffers = useCallback(async () => {
+    if (!supabaseConfigured || !currentUserId || !ownerId) return;
+    const version = ++queryVersion.current;
     const supabase = createClient();
     const { data, error } = await supabase
       .from("buyout_offers")
-      .select(
-        "id, artwork_id, buyer_id, seller_id, amount_eur, counter_amount_eur, message, owner_note, status, responded_at, created_at"
-      )
+      .select("id, artwork_id, buyer_id, seller_id, amount_eur, counter_amount_eur, message, owner_note, status, responded_at, created_at")
       .eq("artwork_id", artwork.id)
-      .order("created_at", { ascending: false })
-      .limit(12);
+      .eq("seller_id", ownerId)
+      .in("status", ["pending", "countered"])
+      .order("created_at", { ascending: false });
 
-    if (error || !data) {
-      return [];
+    if (version === queryVersion.current && !error && data) {
+      setOffers((data as DbBuyoutOfferRow[]).map(mapOfferRow));
     }
-    return (data as DbBuyoutOfferRow[]).map(mapOfferRow);
-  }, [artwork.id, currentUserId, supabaseConfigured]);
+  }, [artwork.id, ownerId, currentUserId, supabaseConfigured]);
 
   useEffect(() => {
-    if (!supabaseConfigured || !currentUserId) {
-      return;
-    }
-    let ignore = false;
-    fetchOffers().then((rows) => {
-      if (!ignore) {
-        setOffers(rows);
-      }
-    });
+    if (!supabaseConfigured || !currentUserId) return;
+    const supabase = createClient();
+    const channel = supabase
+      .channel(`buyout-offers-${artwork.id}-${currentUserId}`)
+      .on("postgres_changes", {
+        event: "*", schema: "public", table: "buyout_offers", filter: `artwork_id=eq.${artwork.id}`,
+      }, reloadOffers)
+      .subscribe((status) => {
+        if (status === "SUBSCRIBED") void reloadOffers();
+      });
+    void reloadOffers();
     return () => {
-      ignore = true;
+      queryVersion.current++;
+      void supabase.removeChannel(channel);
     };
-  }, [currentUserId, fetchOffers, supabaseConfigured]);
-
-  async function reloadOffers() {
-    const rows = await fetchOffers();
-    setOffers(rows);
-  }
+  }, [artwork.id, currentUserId, supabaseConfigured, reloadOffers]);
 
   async function handleToggleOpen() {
     if (!supabaseConfigured || !isOwner) return;
@@ -138,18 +130,16 @@ export function BuyoutOfferPanel({
     setBusy(false);
 
     if (error) {
-      setFeedback({ type: "error", text: error.message });
+      setFeedback({ type: "error", text: translateDatabaseMessage(error.message) });
       return;
     }
 
-    setOpenToOffersOverride(nextValue);
     setFeedback({
       type: "success",
       text: nextValue
-        ? "La pièce est désormais marquée ouverte aux offres."
-        : "Les offres directes sont suspendues pour cette pièce.",
+        ? "You’re now accepting offers on this piece."
+        : "You’ve paused direct offers on this piece.",
     });
-    await onArtworkMutated?.();
     router.refresh();
   }
 
@@ -161,7 +151,7 @@ export function BuyoutOfferPanel({
     if (Number.isNaN(parsed) || parsed < 100) {
       setFeedback({
         type: "error",
-        text: "Indiquez une proposition d'au moins 100 €.",
+        text: "Enter an offer of at least €100.",
       });
       return;
     }
@@ -177,14 +167,14 @@ export function BuyoutOfferPanel({
     setBusy(false);
 
     if (error) {
-      setFeedback({ type: "error", text: error.message });
+      setFeedback({ type: "error", text: translateDatabaseMessage(error.message) });
       return;
     }
 
     setMessageInput("");
     setFeedback({
       type: "success",
-      text: `Proposition de ${formatEuro(parsed)} transmise au propriétaire.`,
+      text: `Your offer of ${formatEuro(parsed)} has been sent to the owner.`,
     });
     await reloadOffers();
     router.refresh();
@@ -208,28 +198,27 @@ export function BuyoutOfferPanel({
     setBusy(false);
 
     if (error) {
-      setFeedback({ type: "error", text: error.message });
+      setFeedback({ type: "error", text: translateDatabaseMessage(error.message) });
       return;
     }
 
     if (action === "accept" || action === "accept_counter") {
       setFeedback({
         type: "success",
-        text: "Rachat conclu : la pièce change de collection et l'historique est mis à jour.",
+        text: "Sale agreed. We’ve updated the owner and the ownership history.",
       });
     } else if (action === "counter") {
       setFeedback({
         type: "success",
-        text: "Contre-offre envoyée au collectionneur.",
+        text: "Counter-offer sent to the buyer.",
       });
     } else if (action === "decline") {
-      setFeedback({ type: "success", text: "Proposition déclinée." });
+      setFeedback({ type: "success", text: "Offer declined." });
     } else {
-      setFeedback({ type: "success", text: "Proposition retirée." });
+      setFeedback({ type: "success", text: "Offer withdrawn." });
     }
 
     await reloadOffers();
-    await onArtworkMutated?.();
     router.refresh();
   }
 
@@ -245,7 +234,7 @@ export function BuyoutOfferPanel({
     if (Number.isNaN(startPrice) || startPrice < 100) {
       setFeedback({
         type: "error",
-        text: "Le prix de départ doit être d'au moins 100 €.",
+        text: "Enter a starting bid of at least €100.",
       });
       return;
     }
@@ -253,7 +242,7 @@ export function BuyoutOfferPanel({
     if (reservePrice !== null && (Number.isNaN(reservePrice) || reservePrice < startPrice)) {
       setFeedback({
         type: "error",
-        text: "Le prix de réserve doit être supérieur ou égal au prix de départ.",
+        text: "The reserve must be at least as much as the starting bid.",
       });
       return;
     }
@@ -265,21 +254,20 @@ export function BuyoutOfferPanel({
       p_artwork_id: artwork.id,
       p_starting_price_eur: startPrice,
       p_reserve_price_eur: reservePrice ?? undefined,
-      p_duration_days: relistDays,
+      p_duration_days: 7,
     });
     setBusy(false);
 
     if (error) {
-      setFeedback({ type: "error", text: error.message });
+      setFeedback({ type: "error", text: translateDatabaseMessage(error.message) });
       return;
     }
 
     setShowRelistForm(false);
     setFeedback({
       type: "success",
-      text: "La pièce est remise aux enchères en direct.",
+      text: "Your piece is open for bidding for the next seven days.",
     });
-    await onArtworkMutated?.();
     router.refresh();
   }
 
@@ -300,7 +288,7 @@ export function BuyoutOfferPanel({
       <div className="border border-stone-200 bg-stone-50 p-4 space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-stone-500">
-            En collection privée
+            Private collection
           </p>
           <span
             className={`rounded-full px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-wider ${
@@ -309,7 +297,7 @@ export function BuyoutOfferPanel({
                 : "bg-stone-200 text-stone-700"
             }`}
           >
-            {openToOffers ? "Ouvert aux offres" : "Hors marché"}
+            {openToOffers ? "Open to offers" : "Off market"}
           </span>
         </div>
 
@@ -317,7 +305,7 @@ export function BuyoutOfferPanel({
           {formatEuro(basePrice)}
         </p>
         <p className="text-xs text-stone-600">
-          Dernier prix constaté sur eyebrow · Conservée chez{" "}
+          Last sale price on eyebrow · Owned by{" "}
           {artwork.ownerUsername ? (
             <Link
               href={`/u/${artwork.ownerUsername}`}
@@ -327,7 +315,7 @@ export function BuyoutOfferPanel({
             </Link>
           ) : (
             <span className="font-medium text-stone-900">
-              {artwork.ownerName ?? "Collectionneur membre"}
+              {artwork.ownerName ?? "a collector"}
             </span>
           )}
           {artwork.ownerLocation ? ` (${artwork.ownerLocation})` : ""}.
@@ -350,7 +338,7 @@ export function BuyoutOfferPanel({
         <div className="space-y-4 border border-stone-200 bg-white p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs font-medium text-stone-900">
-              Cette pièce fait partie de votre collection.
+              You own this piece.
             </p>
             <button
               type="button"
@@ -358,14 +346,14 @@ export function BuyoutOfferPanel({
               onClick={handleToggleOpen}
               className="cursor-pointer border border-stone-300 bg-stone-50 px-3 py-1.5 font-mono text-[10px] uppercase tracking-wider text-stone-800 transition-colors hover:border-stone-500 disabled:opacity-50"
             >
-              {openToOffers ? "Suspendre les offres" : "Ouvrir aux offres"}
+              {openToOffers ? "Pause offers" : "Accept offers"}
             </button>
           </div>
 
           {incomingOwnerOffers.length > 0 && (
             <div className="space-y-3 border-t border-stone-100 pt-3">
               <p className="font-mono text-[10px] uppercase tracking-wider text-stone-500">
-                Offres reçues ({incomingOwnerOffers.length})
+                Offers received ({incomingOwnerOffers.length})
               </p>
               {incomingOwnerOffers.map((offer) => (
                 <div
@@ -378,8 +366,8 @@ export function BuyoutOfferPanel({
                     </span>
                     <span className="font-mono text-[10px] uppercase text-stone-500">
                       {offer.status === "countered"
-                        ? `Contre-offre : ${formatEuro(offer.counterAmountEur ?? offer.amountEur)}`
-                        : "En attente"}
+                        ? `Counter-offer of ${formatEuro(offer.counterAmountEur ?? offer.amountEur)}`
+                        : "Pending"}
                     </span>
                   </div>
                   {offer.message && (
@@ -394,7 +382,7 @@ export function BuyoutOfferPanel({
                           onClick={() => handleRespondOffer(offer.id, "accept")}
                           className="cursor-pointer bg-stone-950 px-3 py-1.5 text-[11px] font-medium text-stone-50 hover:bg-stone-800 disabled:opacity-50"
                         >
-                          Accepter {formatEuro(offer.amountEur)}
+                          Accept {formatEuro(offer.amountEur)}
                         </button>
                         <button
                           type="button"
@@ -402,7 +390,7 @@ export function BuyoutOfferPanel({
                           onClick={() => handleRespondOffer(offer.id, "decline")}
                           className="cursor-pointer border border-stone-300 bg-white px-3 py-1.5 text-[11px] text-stone-700 hover:border-stone-500 disabled:opacity-50"
                         >
-                          Décliner
+                          Decline
                         </button>
                       </div>
                       <div className="flex items-center gap-2">
@@ -410,7 +398,8 @@ export function BuyoutOfferPanel({
                           type="number"
                           min={100}
                           step={50}
-                          placeholder="Contre-offre €"
+                          aria-label={`Counter-offer in euros for the offer of ${formatEuro(offer.amountEur)}`}
+                          placeholder="Counter-offer (€)"
                           value={counterDrafts[offer.id] ?? ""}
                           onChange={(event) =>
                             setCounterDrafts((prev) => ({
@@ -434,7 +423,7 @@ export function BuyoutOfferPanel({
                           }}
                           className="cursor-pointer border border-stone-800 bg-white px-2.5 py-1 text-[11px] font-medium text-stone-900 hover:bg-stone-100 disabled:opacity-50"
                         >
-                          Contre-proposer
+                          Send counter-offer
                         </button>
                       </div>
                     </div>
@@ -451,17 +440,17 @@ export function BuyoutOfferPanel({
                 onClick={() => setShowRelistForm(true)}
                 className="w-full cursor-pointer border border-stone-900 bg-white py-2.5 text-xs font-medium text-stone-950 transition-colors hover:bg-stone-100"
               >
-                Remettre aux enchères →
+                Relist for auction →
               </button>
             ) : (
               <form onSubmit={handleRelist} className="space-y-3 text-xs">
                 <p className="font-mono text-[10px] uppercase tracking-wider text-stone-500">
-                  Nouvelle enchère depuis votre collection
+                  Relist this piece from your collection
                 </p>
                 <div className="grid grid-cols-2 gap-2">
                   <label className="space-y-1">
                     <span className="text-[11px] text-stone-600">
-                      Prix de départ (€)
+                      Starting bid (€)
                     </span>
                     <input
                       type="number"
@@ -475,65 +464,51 @@ export function BuyoutOfferPanel({
                   </label>
                   <label className="space-y-1">
                     <span className="text-[11px] text-stone-600">
-                      Réserve optionnelle (€)
+                      Reserve (€), optional
                     </span>
                     <input
                       type="number"
                       min={100}
                       step={50}
-                      placeholder="Optionnel"
+                      placeholder="Optional"
                       value={relistReserveInput}
                       onChange={(e) => setRelistReserveInput(e.target.value)}
                       className="w-full border border-stone-300 bg-white px-2.5 py-1.5 text-sm outline-none focus:border-stone-700"
                     />
                   </label>
                 </div>
-                <label className="block space-y-1">
-                  <span className="text-[11px] text-stone-600">
-                    Durée de la vente
-                  </span>
-                  <select
-                    value={relistDays}
-                    onChange={(e) => setRelistDays(Number(e.target.value))}
-                    className="w-full border border-stone-300 bg-white px-2.5 py-1.5 text-sm outline-none focus:border-stone-700"
-                  >
-                    <option value={3}>3 jours</option>
-                    <option value={5}>5 jours</option>
-                    <option value={7}>7 jours</option>
-                    <option value={14}>14 jours</option>
-                  </select>
-                </label>
+                <p className="text-sm text-stone-700">
+                  Bidding opens immediately and runs for seven full days.
+                </p>
                 <div className="flex gap-2">
                   <button
                     type="submit"
                     disabled={busy}
                     className="flex-1 cursor-pointer bg-stone-950 py-2 font-medium text-stone-50 hover:bg-stone-800 disabled:opacity-50"
                   >
-                    {busy ? "Publication..." : "Lancer l'enchère"}
+                    {busy ? "Opening auction…" : "Open auction"}
                   </button>
                   <button
                     type="button"
                     onClick={() => setShowRelistForm(false)}
                     className="cursor-pointer border border-stone-300 px-3 py-2 text-stone-700 hover:border-stone-500"
                   >
-                    Annuler
+                    Cancel
                   </button>
                 </div>
               </form>
             )}
           </div>
         </div>
+      ) : !openToOffers && !activeBuyerOffer ? (
+        <p className="text-sm text-stone-600">The owner is not accepting new offers at the moment.</p>
       ) : !currentUserId ? (
         <Link
-          href={`/login?next=/artworks/${artwork.slug}`}
+          href={`/login?next=${encodeURIComponent(`/artworks/${artwork.slug}`)}`}
           className="block w-full bg-stone-950 py-3.5 text-center text-sm font-medium text-stone-50 transition-colors hover:bg-stone-800"
         >
-          Se connecter pour proposer un rachat →
+          Sign in to make an offer →
         </Link>
-      ) : !openToOffers ? (
-        <div className="border border-stone-200 bg-white px-4 py-3 text-xs leading-relaxed text-stone-600">
-          Le propriétaire actuel conserve cette pièce hors marché pour le moment.
-        </div>
       ) : (
         <div className="space-y-4">
           {activeBuyerOffer && (
@@ -541,8 +516,8 @@ export function BuyoutOfferPanel({
               <div className="flex items-baseline justify-between">
                 <span className="font-mono text-[10px] uppercase tracking-wider text-amber-900">
                   {activeBuyerOffer.status === "countered"
-                    ? "Contre-offre reçue"
-                    : "Votre offre en attente"}
+                    ? "Counter-offer received"
+                    : "Your pending offer"}
                 </span>
                 <span className="font-serif text-lg font-medium text-stone-950">
                   {formatEuro(
@@ -557,8 +532,8 @@ export function BuyoutOfferPanel({
               {activeBuyerOffer.status === "countered" &&
                 activeBuyerOffer.counterAmountEur && (
                   <p className="text-stone-700">
-                    Vous aviez proposé {formatEuro(activeBuyerOffer.amountEur)}. Le
-                    propriétaire accepte de céder l&apos;œuvre à{" "}
+                    You offered {formatEuro(activeBuyerOffer.amountEur)}. The owner
+                    would accept{" "}
                     <strong>{formatEuro(activeBuyerOffer.counterAmountEur)}</strong>.
                   </p>
                 )}
@@ -574,7 +549,7 @@ export function BuyoutOfferPanel({
                       }
                       className="cursor-pointer bg-stone-950 px-3.5 py-2 text-xs font-medium text-stone-50 hover:bg-stone-800 disabled:opacity-50"
                     >
-                      Accepter {formatEuro(activeBuyerOffer.counterAmountEur)}
+                      Accept {formatEuro(activeBuyerOffer.counterAmountEur)}
                     </button>
                   )}
                 <button
@@ -585,23 +560,23 @@ export function BuyoutOfferPanel({
                   }
                   className="cursor-pointer border border-stone-300 bg-white px-3 py-2 text-xs text-stone-700 hover:border-stone-500 disabled:opacity-50"
                 >
-                  Retirer mon offre
+                  Withdraw my offer
                 </button>
               </div>
             </div>
           )}
 
-          <form onSubmit={handleCreateOffer} className="space-y-3">
+          {openToOffers && <form onSubmit={handleCreateOffer} className="space-y-3">
             <div>
               <label
-                htmlFor="buyout-amount"
+                htmlFor={amountId}
                 className="block font-mono text-[10px] uppercase tracking-[0.2em] text-stone-500"
               >
-                Proposer un rachat direct (EUR)
+                Make a direct offer (EUR)
               </label>
               <div className="relative mt-1.5">
                 <input
-                  id="buyout-amount"
+                  id={amountId}
                   type="number"
                   min={100}
                   step={50}
@@ -618,18 +593,18 @@ export function BuyoutOfferPanel({
 
             <div>
               <label
-                htmlFor="buyout-note"
+                htmlFor={noteId}
                 className="block font-mono text-[10px] uppercase tracking-[0.2em] text-stone-500"
               >
-                Mot au propriétaire (optionnel)
+                Message to the owner (optional)
               </label>
               <input
-                id="buyout-note"
+                id={noteId}
                 type="text"
                 maxLength={180}
                 value={messageInput}
                 onChange={(e) => setMessageInput(e.target.value)}
-                placeholder="Ex. Très attaché à cette série, remise en main propre possible à Paris…"
+                placeholder="e.g. I’ve been looking for this model to complete my collection."
                 className="mt-1.5 w-full border border-stone-300 bg-white px-3.5 py-2 text-xs text-stone-900 outline-none focus:border-stone-900"
               />
             </div>
@@ -639,9 +614,9 @@ export function BuyoutOfferPanel({
               disabled={busy}
               className="w-full cursor-pointer bg-stone-950 py-3.5 text-sm font-medium text-stone-50 transition-colors hover:bg-stone-800 disabled:opacity-50"
             >
-              {busy ? "Envoi en cours..." : "Proposer ce rachat"}
+              {busy ? "Sending…" : "Send offer"}
             </button>
-          </form>
+          </form>}
         </div>
       )}
     </div>

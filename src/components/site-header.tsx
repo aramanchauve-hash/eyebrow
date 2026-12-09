@@ -6,62 +6,16 @@ export function SiteHeader() {
   const { configured } = getSupabaseConfigStatus();
 
   return (
-    <header className="border-b border-stone-200/90 bg-[#faf8f4]/95 backdrop-blur-sm">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-4 sm:px-10">
-        <div className="flex items-baseline gap-6">
-          <Link
-            href="/"
-            className="font-serif text-3xl font-medium tracking-tight text-stone-950 transition-opacity hover:opacity-75"
-          >
-            eyebrow
-          </Link>
-          <span className="hidden font-mono text-[11px] uppercase tracking-[0.22em] text-stone-500 md:inline">
-            Enchères &amp; Collections
-          </span>
-        </div>
-
-        <nav
-          aria-label="Navigation principale"
-          className="flex flex-wrap items-center gap-4 text-sm text-stone-700 sm:gap-6"
-        >
-          <Link
-            href="/#lots"
-            className="transition-colors hover:text-stone-950"
-          >
-            Explorer
-          </Link>
-          <Link
-            href="/collections"
-            className="transition-colors hover:text-stone-950"
-          >
-            Collections
-          </Link>
-          <Link
-            href="/sell"
-            className="transition-colors hover:text-stone-950"
-          >
-            Vendre
-          </Link>
-          <Link
-            href="/#ventes"
-            className="hidden transition-colors hover:text-stone-950 lg:inline"
-          >
-            Sélections
-          </Link>
-          <Link
-            href="/setup"
-            className="hidden items-center gap-2 rounded-full border border-stone-300 bg-white px-3 py-1 font-mono text-[11px] tracking-wide text-stone-700 transition-colors hover:border-stone-500 hover:text-stone-950 xl:inline-flex"
-          >
-            <span
-              aria-hidden="true"
-              className={
-                configured
-                  ? "h-1.5 w-1.5 rounded-full bg-emerald-600"
-                  : "h-1.5 w-1.5 rounded-full bg-amber-500"
-              }
-            />
-            {configured ? "Supabase connecté" : "Configurer Supabase"}
-          </Link>
+    <header className="border-b border-[#d6d1c5] bg-[#f7f4eb]">
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-6 gap-y-2 px-5 py-3 sm:px-10 lg:px-14">
+        <Link href="/" className="font-serif text-[2.75rem] font-semibold leading-none tracking-[-0.07em] text-[#213c31] hover:text-[#47674e]">
+          eyebrow
+        </Link>
+        <nav aria-label="Main navigation" className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-stone-700 sm:gap-x-7">
+          <Link href="/#lots" className="hover:underline hover:underline-offset-4">Catalogue</Link>
+          <Link href="/collections" className="hover:underline hover:underline-offset-4">Collectors’ market</Link>
+          <Link href="/#personal-shopper" className="hidden hover:underline hover:underline-offset-4 lg:inline">About the house</Link>
+          <Link href="/sell" className="border-b border-[#758573] pb-0.5 font-medium text-[#233c32] hover:border-[#233c32]">Submit a piece</Link>
           <HeaderAuthNav supabaseConfigured={configured} />
         </nav>
       </div>

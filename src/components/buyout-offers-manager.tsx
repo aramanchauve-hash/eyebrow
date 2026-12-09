@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { formatEuro } from "@/lib/data/catalog";
 import { createClient } from "@/lib/supabase/client";
+import { translateDatabaseMessage } from "@/lib/system-labels";
 import type { BuyoutOfferStatus } from "@/types/catalog";
 
 export interface AccountBuyoutOfferItem {
@@ -32,27 +33,27 @@ const OFFER_STATUS_LABELS: Record<
   { label: string; style: string }
 > = {
   pending: {
-    label: "En attente",
+    label: "Pending",
     style: "border-amber-300 bg-amber-50 text-amber-900",
   },
   countered: {
-    label: "Contre-offre",
+    label: "Counter-offer",
     style: "border-amber-400 bg-amber-100/70 text-amber-950",
   },
   accepted: {
-    label: "Acceptée",
+    label: "Accepted",
     style: "border-emerald-300 bg-emerald-50 text-emerald-900",
   },
   declined: {
-    label: "Déclinée",
+    label: "Declined",
     style: "border-stone-200 bg-stone-100 text-stone-600",
   },
   withdrawn: {
-    label: "Retirée",
+    label: "Withdrawn",
     style: "border-stone-200 bg-stone-100 text-stone-500",
   },
   expired: {
-    label: "Expirée",
+    label: "Expired",
     style: "border-stone-200 bg-stone-100 text-stone-500",
   },
 };
@@ -86,7 +87,7 @@ export function BuyoutOffersManager({
     setBusyId(null);
 
     if (error) {
-      setFeedback({ type: "error", text: error.message });
+      setFeedback({ type: "error", text: translateDatabaseMessage(error.message) });
       return;
     }
 
@@ -94,8 +95,8 @@ export function BuyoutOffersManager({
       type: "success",
       text:
         action === "accept" || action === "accept_counter"
-          ? "Rachat conclu : la pièce change de collection."
-          : "Décision enregistrée.",
+          ? "Direct purchase agreed. Ownership of the piece has been transferred."
+          : "Response saved.",
     });
     router.refresh();
   }
@@ -104,6 +105,7 @@ export function BuyoutOffersManager({
     <div id="offres" className="space-y-6">
       {feedback && (
         <div
+          role={feedback.type === "error" ? "alert" : "status"}
           className={`border px-4 py-3 text-xs ${
             feedback.type === "error"
               ? "border-rose-300 bg-rose-50 text-rose-900"
@@ -115,20 +117,20 @@ export function BuyoutOffersManager({
       )}
 
       <div className="grid gap-6 lg:grid-cols-2">
-        {/* Offres reçues sur mes pièces */}
+        {/* Offers received on owned pieces */}
         <div className="space-y-4 border border-stone-200 bg-white p-6">
           <div className="flex items-baseline justify-between">
             <h3 className="font-serif text-xl font-medium text-stone-950">
-              Offres reçues ({incomingOffers.length})
+              Offers received ({incomingOffers.length})
             </h3>
             <span className="font-mono text-[10px] uppercase tracking-wider text-stone-400">
-              Sur vos pièces
+              On your pieces
             </span>
           </div>
 
           {incomingOffers.length === 0 ? (
             <p className="text-sm text-stone-500">
-              Aucune proposition reçue pour le moment.
+              You haven’t received any offers yet.
             </p>
           ) : (
             <div className="space-y-3">
@@ -150,7 +152,7 @@ export function BuyoutOffersManager({
                           <span className="italic">{offer.artworkTitle}</span>
                         </Link>
                         <p className="mt-0.5 text-stone-600">
-                          De{" "}
+                          From{" "}
                           {offer.counterpartyUsername ? (
                             <Link
                               href={`/u/${offer.counterpartyUsername}`}
@@ -176,7 +178,7 @@ export function BuyoutOffersManager({
                       </span>
                       {offer.counterAmountEur && (
                         <span className="font-mono text-[11px] text-amber-900">
-                          Contre-offre : {formatEuro(offer.counterAmountEur)}
+                          Counter-offer : {formatEuro(offer.counterAmountEur)}
                         </span>
                       )}
                     </div>
@@ -196,7 +198,7 @@ export function BuyoutOffersManager({
                             onClick={() => runAction(offer.id, "accept")}
                             className="cursor-pointer bg-stone-950 px-3 py-1.5 text-[11px] font-medium text-stone-50 hover:bg-stone-800 disabled:opacity-50"
                           >
-                            Accepter {formatEuro(offer.amountEur)}
+                            Accept {formatEuro(offer.amountEur)}
                           </button>
                           <button
                             type="button"
@@ -204,7 +206,7 @@ export function BuyoutOffersManager({
                             onClick={() => runAction(offer.id, "decline")}
                             className="cursor-pointer border border-stone-300 bg-white px-3 py-1.5 text-[11px] text-stone-700 hover:border-stone-500 disabled:opacity-50"
                           >
-                            Décliner
+                            Decline
                           </button>
                         </div>
                         <div className="flex items-center gap-2">
@@ -212,7 +214,8 @@ export function BuyoutOffersManager({
                             type="number"
                             min={100}
                             step={50}
-                            placeholder="Contre-offre €"
+                            placeholder="Counter-offer €"
+                            aria-label={`Counter-offer in euros for ${offer.artworkTitle}`}
                             value={counterDrafts[offer.id] ?? ""}
                             onChange={(e) =>
                               setCounterDrafts((prev) => ({
@@ -232,11 +235,16 @@ export function BuyoutOffersManager({
                               );
                               if (!Number.isNaN(parsed) && parsed >= 100) {
                                 runAction(offer.id, "counter", parsed);
+                              } else {
+                                setFeedback({
+                                  type: "error",
+                                  text: "Enter a counter-offer of at least €100.",
+                                });
                               }
                             }}
                             className="cursor-pointer border border-stone-800 bg-white px-2.5 py-1 text-[11px] font-medium text-stone-900 hover:bg-stone-100 disabled:opacity-50"
                           >
-                            Contre-proposer
+                            Send counter-offer
                           </button>
                         </div>
                       </div>
@@ -248,21 +256,20 @@ export function BuyoutOffersManager({
           )}
         </div>
 
-        {/* Propositions envoyées */}
+        {/* Sent offers */}
         <div className="space-y-4 border border-stone-200 bg-white p-6">
           <div className="flex items-baseline justify-between">
             <h3 className="font-serif text-xl font-medium text-stone-950">
-              Mes offres envoyées ({sentOffers.length})
+              Offers I’ve sent ({sentOffers.length})
             </h3>
             <span className="font-mono text-[10px] uppercase tracking-wider text-stone-400">
-              Rachats proposés
+              Direct purchase offers
             </span>
           </div>
 
           {sentOffers.length === 0 ? (
             <p className="text-sm text-stone-500">
-              Vous n&apos;avez pas encore proposé de rachat sur une pièce en
-              collection.
+              You haven’t made a direct offer on a piece in a collection yet.
             </p>
           ) : (
             <div className="space-y-3">
@@ -284,7 +291,7 @@ export function BuyoutOffersManager({
                           <span className="italic">{offer.artworkTitle}</span>
                         </Link>
                         <p className="mt-0.5 text-stone-600">
-                          Chez{" "}
+                          Owner{" "}
                           {offer.counterpartyUsername ? (
                             <Link
                               href={`/u/${offer.counterpartyUsername}`}
@@ -310,7 +317,7 @@ export function BuyoutOffersManager({
                       </span>
                       {offer.counterAmountEur && (
                         <span className="font-mono text-[11px] font-medium text-amber-900">
-                          Contre-offre : {formatEuro(offer.counterAmountEur)}
+                          Counter-offer : {formatEuro(offer.counterAmountEur)}
                         </span>
                       )}
                     </div>
@@ -328,7 +335,7 @@ export function BuyoutOffersManager({
                               }
                               className="cursor-pointer bg-stone-950 px-3 py-1.5 text-[11px] font-medium text-stone-50 hover:bg-stone-800 disabled:opacity-50"
                             >
-                              Accepter {formatEuro(offer.counterAmountEur)}
+                              Accept {formatEuro(offer.counterAmountEur)}
                             </button>
                           )}
                         <button
@@ -337,7 +344,7 @@ export function BuyoutOffersManager({
                           onClick={() => runAction(offer.id, "withdraw")}
                           className="cursor-pointer border border-stone-300 bg-white px-3 py-1.5 text-[11px] text-stone-700 hover:border-stone-500 disabled:opacity-50"
                         >
-                          Retirer
+                          Withdraw
                         </button>
                       </div>
                     )}

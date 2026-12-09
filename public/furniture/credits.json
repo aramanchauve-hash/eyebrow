@@ -1,0 +1,375 @@
+{
+  "notice": "Reference photographs of museum collection objects for a furniture catalogue demonstration. These images do not depict inventory offered for sale.",
+  "retrieved": "2026-12-07",
+  "images": [
+    {
+      "file": "guimard-chair.jpg",
+      "museum": "The Cleveland Museum of Art",
+      "museum_id": 152861,
+      "accession_number": "1985.96",
+      "title": "Chair",
+      "date": "c. 1907",
+      "creator": [
+        {
+          "description": "Hector Guimard (French, 1867–1942)",
+          "qualifier": null,
+          "role": "artist"
+        }
+      ],
+      "medium": "pearwood with tooled leather back and seat",
+      "dimensions": "Overall: 108 x 45.4 x 50.4 cm (42 1/2 x 17 7/8 x 19 13/16 in.)",
+      "object_url": "https://clevelandart.org/art/1985.96",
+      "metadata_url": "https://openaccess-api.clevelandart.org/api/artworks/152861",
+      "image_url": "https://openaccess-cdn.clevelandart.org/1985.96/1985.96_web.jpg",
+      "license": "CC0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "credit_line": "Leonard C. Hanna Jr. Fund",
+      "image_credit": null,
+      "sha256": "50c3708e52b090f8354cf930c7c52bfbab37f0fce4c4b17a6ce3a5235e214186",
+      "bytes": 256166,
+      "image_dimensions": {
+        "width": "597",
+        "height": "893"
+      },
+      "culture": [
+        "France, 20th century"
+      ],
+      "usage_note": "Museum reference photograph, not an actual sale inventory photograph."
+    },
+    {
+      "file": "bugatti-tea-table.jpg",
+      "museum": "The Cleveland Museum of Art",
+      "museum_id": 156112,
+      "accession_number": "1991.45",
+      "title": "Tea Table",
+      "date": "c. 1907",
+      "creator": [
+        {
+          "description": "Carlo Bugatti (Italian, 1856–1940)",
+          "qualifier": null,
+          "role": "cabinetmaker"
+        }
+      ],
+      "medium": "inlaid wood (mahogany?), cast and gilded bronze mounts, inlays of ivory or bone, metal, and mother-of-pearl (marine mussels or pearl oysters)",
+      "dimensions": "Overall: 71.5 x 67.1 x 41.3 cm (28 1/8 x 26 7/16 x 16 1/4 in.)",
+      "object_url": "https://clevelandart.org/art/1991.45",
+      "metadata_url": "https://openaccess-api.clevelandart.org/api/artworks/156112",
+      "image_url": "https://openaccess-cdn.clevelandart.org/1991.45/1991.45_web.jpg",
+      "license": "CC0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "credit_line": "Leonard C. Hanna Jr. Fund",
+      "image_credit": null,
+      "sha256": "3bbd026cf90c6f7bfacbe03c844745b29bf047ddbad3bbf6f44112c2dfbde068",
+      "bytes": 154341,
+      "image_dimensions": {
+        "width": "723",
+        "height": "900"
+      },
+      "culture": [
+        "France, Paris"
+      ],
+      "usage_note": "Museum reference photograph, not an actual sale inventory photograph. Tea-service items appear in the museum photograph; do not imply that these accessories are included in an offered lot."
+    },
+    {
+      "file": "majorelle-cabinet.jpg",
+      "museum": "The Cleveland Museum of Art",
+      "museum_id": 148803,
+      "accession_number": "1976.53",
+      "title": "Cabinet",
+      "date": "c. 1910",
+      "creator": [
+        {
+          "description": "Louis Majorelle (French, 1859–1926)",
+          "qualifier": null,
+          "role": "made by"
+        }
+      ],
+      "medium": "wood marquetry with metal mounts",
+      "dimensions": "Overall: 130.8 x 162.5 x 58.4 cm (51 1/2 x 64 x 23 in.)",
+      "object_url": "https://clevelandart.org/art/1976.53",
+      "metadata_url": "https://openaccess-api.clevelandart.org/api/artworks/148803",
+      "image_url": "https://openaccess-cdn.clevelandart.org/1976.53/1976.53_web.jpg",
+      "license": "CC0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "credit_line": "John L. Severance Fund",
+      "image_credit": null,
+      "sha256": "34892bab2c12af2aac71785770363e6d49b42e3a50895c167d59aa7a4998647f",
+      "bytes": 290769,
+      "image_dimensions": {
+        "width": "900",
+        "height": "689"
+      },
+      "culture": [
+        "France, early 20th Century"
+      ],
+      "usage_note": "Museum reference photograph, not an actual sale inventory photograph."
+    },
+    {
+      "file": "majorelle-bench.jpg",
+      "museum": "The Cleveland Museum of Art",
+      "museum_id": 146091,
+      "accession_number": "1971.28",
+      "title": "Bench",
+      "date": "c. 1900",
+      "creator": [
+        {
+          "description": "Louis Majorelle (French, 1859–1926)",
+          "qualifier": "attributed to",
+          "role": "artist"
+        }
+      ],
+      "medium": "gilt wood",
+      "dimensions": "Overall: 75 x 118.1 x 40.7 cm (29 1/2 x 46 1/2 x 16 in.)",
+      "object_url": "https://clevelandart.org/art/1971.28",
+      "metadata_url": "https://openaccess-api.clevelandart.org/api/artworks/146091",
+      "image_url": "https://openaccess-cdn.clevelandart.org/1971.28/1971.28_web.jpg",
+      "license": "CC0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "credit_line": "James Parmelee Fund",
+      "image_credit": null,
+      "sha256": "fc4948caf93cb1d16d5136163e1cf42c3fd71960d61bbc9922682a88900c4681",
+      "bytes": 189061,
+      "image_dimensions": {
+        "width": "900",
+        "height": "685"
+      },
+      "culture": [
+        "France, Nancy"
+      ],
+      "usage_note": "Museum reference photograph, not an actual sale inventory photograph."
+    },
+    {
+      "file": "horta-chair.jpg",
+      "museum": "The Cleveland Museum of Art",
+      "museum_id": 151834,
+      "accession_number": "1984.160",
+      "title": "Chair",
+      "date": "c. 1900",
+      "creator": [
+        {
+          "description": "Victor Horta (Belgian, 1861–1947)",
+          "qualifier": null,
+          "role": "artist"
+        }
+      ],
+      "culture": [
+        "Belgium, 20th century"
+      ],
+      "medium": "mahogany",
+      "dimensions": "Overall: 95.6 x 48 x 52.1 cm (37 5/8 x 18 7/8 x 20 1/2 in.)",
+      "description": null,
+      "object_url": "https://clevelandart.org/art/1984.160",
+      "metadata_url": "https://openaccess-api.clevelandart.org/api/artworks/151834",
+      "image_url": "https://openaccess-cdn.clevelandart.org/1984.160/1984.160_web.jpg",
+      "license": "CC0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "credit_line": "Dudley P. Allen Fund",
+      "image_credit": null,
+      "sha256": "cfc38b7a181a9f4092f4be4d1f0e723f59dd9d29326fb30b9311091a58eb4e86",
+      "bytes": 260351,
+      "image_dimensions": {
+        "width": "634",
+        "height": "893"
+      },
+      "usage_note": "Museum reference photograph, not an actual sale inventory photograph."
+    },
+    {
+      "file": "seymour-tambour-desk.jpg",
+      "museum": "The Cleveland Museum of Art",
+      "museum_id": 153529,
+      "accession_number": "1987.11",
+      "title": "Tambour Desk",
+      "date": "c. 1800",
+      "creator": [
+        {
+          "description": "John Seymour (American, 1738–1818)",
+          "qualifier": null,
+          "role": "fabricated by"
+        },
+        {
+          "description": "Thomas Seymour (American, 1771–1848)",
+          "qualifier": null,
+          "role": "fabricated by"
+        }
+      ],
+      "culture": [
+        "America, Boston, early 19th Century"
+      ],
+      "medium": "mahogany, brass and enamel pulls",
+      "dimensions": "Overall: 105.4 x 96 x 49.9 cm (41 1/2 x 37 13/16 x 19 5/8 in.)",
+      "description": "The severely rectilinear form, delicate inlay, sliding tambour doors, and blue-painted interior of this small desk relate it to the work of the English-born cabinetmaker John Seymour and his son, Thomas, who were in partnership in Boston during the years around 1800. The Seymours made some of the most sophisticated American furniture in the Hepplewhite style, so-called from the Englishman whose publication of furniture designs was widely influential on both sides of the Atlantic.",
+      "object_url": "https://clevelandart.org/art/1987.11",
+      "metadata_url": "https://openaccess-api.clevelandart.org/api/artworks/153529",
+      "image_url": "https://openaccess-cdn.clevelandart.org/1987.11/1987.11_web.jpg",
+      "license": "CC0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "credit_line": "Leonard C. Hanna Jr. Fund",
+      "image_credit": null,
+      "sha256": "2d3de6773a8dd65896ac3ed2519067060e3f633c6320baad9eb9f5cb351afec0",
+      "bytes": 341878,
+      "image_dimensions": {
+        "width": "872",
+        "height": "893"
+      },
+      "usage_note": "Museum reference photograph, not an actual sale inventory photograph."
+    },
+    {
+      "file": "boulle-cabinet.jpg",
+      "museum": "The Cleveland Museum of Art",
+      "museum_id": 127221,
+      "accession_number": "1949.539",
+      "title": "Cabinet",
+      "date": "c. 1690",
+      "creator": [
+        {
+          "description": "André-Charles Boulle (French, 1642–1732)",
+          "qualifier": null,
+          "role": "made by"
+        }
+      ],
+      "culture": [
+        "France, late 17th Century"
+      ],
+      "medium": "ebony, marquetry in metal and tortoise shell",
+      "dimensions": "Overall: 101.3 x 117.6 x 50 cm (39 7/8 x 46 5/16 x 19 11/16 in.)",
+      "description": "Appointed cabinetmaker to King Louis XIV in 1672, André-Charles Boulle became a master of furniture making in France during the late 1600s until his death in 1732. Known primarily for his use of marquetry, in which metal patterns are inlaid into tortoiseshell then applied within the veneered surface of the furniture, Boulle established a level of quality and craftsmanship few others could achieve. As a result, his work found favor at the royal court and among other aristocrats and diplomats eager to impress the king. The inclusion of a medallion depicting Louis XIV within the bronze decoration of this chest would have identified the owner with the royal court. Often exhibiting stout architectural proportions with elegant groups of inlaid motifs such as the parrot on the central panel of this chest, Boulle’s designs are an example of the intellectual fashion for contrasting ideas, materials, and motifs.",
+      "object_url": "https://clevelandart.org/art/1949.539",
+      "metadata_url": "https://openaccess-api.clevelandart.org/api/artworks/127221",
+      "image_url": "https://openaccess-cdn.clevelandart.org/1949.539/1949.539_web.jpg",
+      "license": "CC0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "credit_line": "John L. Severance Fund",
+      "image_credit": null,
+      "sha256": "888d17b3d06c4aaa3d49502cb30edb27fa57e018d5c383bab079fd40861bbe8b",
+      "bytes": 204048,
+      "image_dimensions": {
+        "width": "900",
+        "height": "714"
+      },
+      "usage_note": "Museum reference photograph, not an actual sale inventory photograph."
+    },
+    {
+      "file": "dresser-elephant-armchair.jpg",
+      "museum": "The Metropolitan Museum of Art",
+      "museum_id": 908284,
+      "accession_number": "2024.167",
+      "title": "\"Elephant\" Armchair",
+      "date": "ca. 1880",
+      "creator": [
+        {
+          "description": "Christopher Dresser (British, Glasgow, Scotland 1834–1904 Mulhouse)",
+          "qualifier": null,
+          "role": "designer"
+        },
+        {
+          "description": "William Booty",
+          "qualifier": "possibly made by",
+          "role": "maker"
+        },
+        {
+          "description": "Art Furnishers’ Alliance",
+          "qualifier": "for",
+          "role": "purveyor"
+        }
+      ],
+      "medium": "Ebonized mahogany, with incised, painted decoration",
+      "dimensions": "confirmed: 29 1/2 × 25 1/2 × 17 in. (75 × 64.8 × 43.2 cm)\r\nseat height, confirmed: 14 3/4 in. (37.5 cm)",
+      "object_url": "https://www.metmuseum.org/art/collection/search/908284",
+      "metadata_url": "https://collectionapi.metmuseum.org/public/collection/v1/objects/908284",
+      "image_url": "https://images.metmuseum.org/CRDImages/es/web-large/DP-36662-001.jpg",
+      "license": "CC0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "credit_line": "Purchase, Barrie A. and Deedee Wigmore Foundation Gift, 2024",
+      "image_credit": null,
+      "sha256": "3858979058dc88f86f6c981a0b43686a0bce778a39f7721369bee9e16998832e",
+      "bytes": 63716,
+      "image_dimensions": {
+        "width": "599",
+        "height": "505"
+      },
+      "culture": [
+        "British, London"
+      ],
+      "usage_note": "Museum reference photograph, not an actual sale inventory photograph.",
+      "is_public_domain": true,
+      "culture_source": "https://www.metmuseum.org/art/collection/search/908284"
+    },
+    {
+      "file": "pabst-furness-cabinet.jpg",
+      "museum": "The Metropolitan Museum of Art",
+      "museum_id": 1083,
+      "accession_number": "1985.116",
+      "title": "Cabinet",
+      "date": "ca. 1873–76",
+      "creator": [
+        {
+          "description": "Daniel Pabst (American, born Germany 1826–1910 Philadelphia, Pennsylvania)",
+          "qualifier": "attributed to",
+          "role": "maker"
+        },
+        {
+          "description": "Frank Furness",
+          "qualifier": "attributed to",
+          "role": "designer"
+        }
+      ],
+      "medium": "Walnut, maple, white pine, glass",
+      "dimensions": "96 x 42 x 20 in. (243.8 x 106.7 x 50.8 cm)",
+      "object_url": "https://www.metmuseum.org/art/collection/search/1083",
+      "metadata_url": "https://collectionapi.metmuseum.org/public/collection/v1/objects/1083",
+      "image_url": "https://images.metmuseum.org/CRDImages/ad/web-large/DT180.jpg",
+      "license": "CC0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "credit_line": "Friends of the American Wing Fund, 1985",
+      "image_credit": null,
+      "sha256": "e7aec0619be3e511a0201615300987551b4a8bc5e7c0178333226589782d68a9",
+      "bytes": 81427,
+      "image_dimensions": {
+        "width": "395",
+        "height": "624"
+      },
+      "culture": [
+        "American"
+      ],
+      "usage_note": "Museum reference photograph, not an actual sale inventory photograph.",
+      "is_public_domain": true,
+      "culture_source": "https://collectionapi.metmuseum.org/public/collection/v1/objects/1083"
+    },
+    {
+      "file": "godwin-side-table.jpg",
+      "museum": "The Metropolitan Museum of Art",
+      "museum_id": 207962,
+      "accession_number": "1991.87",
+      "title": "Side table",
+      "date": "ca. 1872",
+      "creator": [
+        {
+          "description": "Edward William Godwin (British, Bristol 1833–1886 London)",
+          "qualifier": null,
+          "role": "designer"
+        }
+      ],
+      "medium": "Walnut and gilt brass",
+      "dimensions": "Overall: 29 7/16 × 16 × 32 1/8 in. (74.8 × 40.6 × 81.6 cm)",
+      "object_url": "https://www.metmuseum.org/art/collection/search/207962",
+      "metadata_url": "https://collectionapi.metmuseum.org/public/collection/v1/objects/207962",
+      "image_url": "https://images.metmuseum.org/CRDImages/es/web-large/DT6648.jpg",
+      "license": "CC0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "credit_line": "Purchase, Rogers Fund, Bequests of Ogden Livingston Mills and Bernard M. Baruch, by exchange, and Margaret A. Darrin, Anne Eden Woodward Foundation and Friends of European Sculpture and Decorative Arts Gifts, 1991",
+      "image_credit": null,
+      "sha256": "b1981e21af02d8b5853143e9a508e87e72ff29555f960e7ee4deb7a99a7ed8cf",
+      "bytes": 51675,
+      "image_dimensions": {
+        "width": "500",
+        "height": "625"
+      },
+      "culture": [
+        "British, London"
+      ],
+      "usage_note": "Museum reference photograph, not an actual sale inventory photograph.",
+      "is_public_domain": true,
+      "culture_source": "https://www.metmuseum.org/art/collection/search/207962"
+    }
+  ]
+}

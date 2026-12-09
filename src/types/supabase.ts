@@ -1,3 +1,5 @@
+import type { LotCategory } from "@/lib/lot-categories";
+
 export type Json =
   | string
   | number
@@ -20,6 +22,7 @@ export type Database = {
           artist_name: string
           auction_id: string | null
           auction_round: number
+          category: LotCategory
           bids_count: number
           closed_at: string | null
           condition_report: string
@@ -30,6 +33,7 @@ export type Database = {
           current_bid_eur: number | null
           dimensions: string
           ends_at: string | null
+          opened_at: string | null
           estimate_high_eur: number
           estimate_low_eur: number
           id: string
@@ -62,6 +66,7 @@ export type Database = {
           artist_name: string
           auction_id?: string | null
           auction_round?: number
+          category?: LotCategory
           bids_count?: number
           closed_at?: string | null
           condition_report: string
@@ -103,6 +108,7 @@ export type Database = {
           artist_name?: string
           auction_id?: string | null
           auction_round?: number
+          category?: LotCategory
           bids_count?: number
           closed_at?: string | null
           condition_report?: string
@@ -462,7 +468,7 @@ export type Database = {
         Returns: string
       }
       place_bid: {
-        Args: { p_amount_eur: number; p_artwork_id: string }
+        Args: { p_amount_eur: number; p_artwork_id: string; p_expected_round?: number }
         Returns: Json
       }
       relist_owned_artwork: {

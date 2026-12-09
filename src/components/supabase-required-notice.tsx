@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 interface SupabaseRequiredNoticeProps {
-  /** Subject of the sentence, e.g. "La salle de curation". */
+  /** Subject of the sentence, e.g. "The curation dashboard". */
   feature: string;
   /** Label of the main link, which always leads to the setup guide. */
   actionLabel?: string;
@@ -13,13 +13,13 @@ interface SupabaseRequiredNoticeProps {
  */
 export function SupabaseRequiredNotice({
   feature,
-  actionLabel = "Voir le guide de connexion →",
+  actionLabel = "View setup instructions →",
 }: SupabaseRequiredNoticeProps) {
   return (
     <section className="space-y-4 border border-amber-300/80 bg-amber-50/70 p-6">
       <p className="text-sm leading-relaxed text-stone-700">
-        <strong>Mode maquette éditoriale</strong> — {feature} nécessite le
-        projet Supabase partagé, qui n&apos;est pas encore relié à ce poste.
+        <strong>Demo mode</strong> — {feature} requires the shared Supabase
+        project, which is not configured in this environment.
       </p>
       <div className="flex flex-wrap items-center gap-4">
         <Link
@@ -32,7 +32,7 @@ export function SupabaseRequiredNotice({
           href="/"
           className="text-sm text-stone-600 underline underline-offset-4 hover:text-stone-950"
         >
-          Retour au catalogue
+          Back to the catalogue
         </Link>
       </div>
     </section>

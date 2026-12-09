@@ -22,18 +22,18 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "eyebrow — Enchères curatoriales & échanges d'art",
+  title: "eyebrow · Lifestyle auctions",
   description:
-    "Maisons de vente et fluidité entre collectionneurs : ventes thématiques curatées, provenance documentée et chasse d'œuvres.",
+    "Browse designer furniture, objects of interest, curiosities and memorabilia. Each item is offered as an individual lot.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
-      lang="fr"
+      lang="en-GB"
       className={`${cormorantGaramond.variable} ${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="flex min-h-full flex-col bg-[#faf8f4] text-stone-900">
+      <body className="flex min-h-full flex-col bg-[#faf7ef] text-stone-900">
         <SiteHeader />
         <main className="flex-1">{children}</main>
         <SiteFooter />

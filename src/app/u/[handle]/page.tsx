@@ -36,7 +36,7 @@ async function PublicProfileContent({
           href="/collections"
           className="font-mono text-[11px] uppercase tracking-wider text-stone-500 transition-colors hover:text-stone-950"
         >
-          ← Toutes les collections
+          ← All collectors
         </Link>
       </div>
 
@@ -51,21 +51,21 @@ async function PublicProfileContent({
               </>
             )}
             <span>·</span>
-            <span>Réputation {profile.reputationScore} pts</span>
+            <span>{profile.reputationScore} reputation points</span>
           </div>
           <h1 className="font-serif text-4xl font-medium tracking-tight text-stone-950">
             {profile.displayName}
           </h1>
           <p className="max-w-2xl text-sm leading-relaxed text-stone-600">
             {profile.bio ??
-              "Collectionneur sur eyebrow. Ses pièces restent conservées chez lui et ouvertes aux échanges ou propositions sérieuses."}
+              "An eyebrow collector. Browse their pieces and check each listing to see whether its owner is open to offers."}
           </p>
         </div>
 
         <div className="flex flex-wrap gap-3">
           <div className="border border-stone-200 bg-stone-50 px-4 py-3 text-center">
             <p className="font-mono text-[10px] uppercase tracking-wider text-stone-500">
-              En collection
+              In the collection
             </p>
             <p className="mt-1 font-serif text-2xl text-stone-950">
               {profile.ownedCount}
@@ -73,7 +73,7 @@ async function PublicProfileContent({
           </div>
           <div className="border border-emerald-700/25 bg-emerald-50/70 px-4 py-3 text-center">
             <p className="font-mono text-[10px] uppercase tracking-wider text-emerald-900">
-              Ouvertes aux offres
+              Open to offers
             </p>
             <p className="mt-1 font-serif text-2xl text-emerald-950">
               {profile.openToOffersCount}
@@ -85,16 +85,16 @@ async function PublicProfileContent({
       <section className="space-y-6">
         <div className="flex items-baseline justify-between">
           <h2 className="font-serif text-2xl font-medium text-stone-950 sm:text-3xl">
-            Collection actuelle ({ownedPieces.length})
+            Current collection ({ownedPieces.length})
           </h2>
           <span className="font-mono text-[11px] text-stone-500">
-            Cliquez sur une pièce pour proposer un rachat
+            Open a piece to see its offer options
           </span>
         </div>
 
         {ownedPieces.length === 0 ? (
           <div className="border border-stone-200 bg-white p-8 text-sm text-stone-600">
-            Aucune pièce acquise n&apos;est encore affichée dans cette collection.
+            No acquired pieces are displayed in this collection yet.
           </div>
         ) : (
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
@@ -108,7 +108,7 @@ async function PublicProfileContent({
       {activeListings.length > 0 && (
         <section className="space-y-6 border-t border-stone-200 pt-12">
           <h2 className="font-serif text-2xl font-medium text-stone-950 sm:text-3xl">
-            Mises aux enchères par @{profile.username} ({activeListings.length})
+            Individual lots listed by @{profile.username} ({activeListings.length})
           </h2>
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {activeListings.map((lot) => (

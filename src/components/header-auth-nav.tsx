@@ -66,7 +66,7 @@ export function HeaderAuthNav({ supabaseConfigured }: HeaderAuthNavProps) {
               ? user.user_metadata.display_name
               : null) ??
             user.email?.split("@")[0] ??
-            "Collectionneur"
+            "Collector"
         );
         setRole(profile?.role ?? "collector");
         setPendingOffersCount(actionableCount);
@@ -116,7 +116,7 @@ export function HeaderAuthNav({ supabaseConfigured }: HeaderAuthNavProps) {
         >
           <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
           <span className="max-w-[150px] truncate">
-            Mon espace · {displayName ?? "Collectionneur"}
+            My account · {displayName ?? "Collector"}
           </span>
           {pendingOffersCount > 0 && (
             <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-400 px-1 font-mono text-[10px] font-semibold text-stone-950">
@@ -133,7 +133,7 @@ export function HeaderAuthNav({ supabaseConfigured }: HeaderAuthNavProps) {
       href="/login"
       className="inline-flex items-center rounded-full border border-stone-900 bg-stone-950 px-3.5 py-1 text-xs font-medium text-stone-50 transition-colors hover:bg-stone-800"
     >
-      Connexion
+      Sign in
     </Link>
   );
 }

@@ -1,17 +1,17 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ArtworkPlate } from "@/components/artwork-plate";
-import { formatEuro } from "@/lib/data/catalog";
+import { formatClosingSchedule, formatEuro } from "@/lib/data/catalog";
 import { createClient } from "@/lib/supabase/client";
 import type { VisualPalette } from "@/types/catalog";
+import { translateDatabaseMessage, translateSystemLabel } from "@/lib/system-labels";
 
 export interface PendingArtworkRow {
   id: string;
   slug: string;
   lot_number: number;
-  auction_id: string | null;
   seller_label: string;
   seller_location: string;
   artist_name: string;
@@ -34,41 +34,19 @@ export interface PendingArtworkRow {
   created_at: string;
 }
 
-export interface CurationAuctionOption {
-  id: string;
-  title: string;
-  saleNumber: number;
-  endsAt: string;
-  nextLotNumber: number;
-}
-
 interface CurationReviewCardProps {
   lot: PendingArtworkRow;
-  auctions: CurationAuctionOption[];
   reviewerId: string;
   reviewerName: string;
 }
 
-function computeDefaultEndsAtIso(): string {
-  return new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
-}
-
 export function CurationReviewCard({
   lot,
-  auctions,
   reviewerId,
   reviewerName,
 }: CurationReviewCardProps) {
   const router = useRouter();
-  const initialAuctionId = lot.auction_id ?? auctions[0]?.id ?? "";
-  const initialAuction = auctions.find((a) => a.id === initialAuctionId);
-
-  const [auctionId, setAuctionId] = useState(initialAuctionId);
-  const [lotNumber, setLotNumber] = useState(
-    String(
-      lot.lot_number > 1 ? lot.lot_number : (initialAuction?.nextLotNumber ?? 1)
-    )
-  );
+  const actionInFlight = useRef(false);
   const [curatorNote, setCuratorNote] = useState(lot.curator_note);
   const [rejectionReason, setRejectionReason] = useState("");
   const [processing, setProcessing] = useState<"approve" | "reject" | null>(
@@ -76,81 +54,85 @@ export function CurationReviewCard({
   );
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  function handleAuctionChange(nextId: string) {
-    setAuctionId(nextId);
-    const found = auctions.find((a) => a.id === nextId);
-    if (found) {
-      setLotNumber(String(found.nextLotNumber));
-    }
-  }
+  const [reviewClosed, setReviewClosed] = useState(false);
+  const [confirmation, setConfirmation] = useState<string | null>(null);
 
-  async function handleApprove() {
+  async function handleReview(decision: "approve" | "reject") {
+    if (actionInFlight.current || reviewClosed) return;
     setErrorMsg(null);
-    const parsedLotNumber = Number.parseInt(lotNumber, 10);
-    if (!Number.isFinite(parsedLotNumber) || parsedLotNumber < 1) {
-      setErrorMsg("Le numéro de lot doit être un entier positif.");
+    if (decision === "approve" && !curatorNote.trim()) {
+      setErrorMsg("Please add a curator's note for this lot.");
       return;
     }
-    if (!curatorNote.trim()) {
-      setErrorMsg("Merci de renseigner la note curatoriale du lot.");
+    if (decision === "reject" && !rejectionReason.trim()) {
+      setErrorMsg("Please give the seller a reason or explain what information is missing.");
       return;
     }
 
-    setProcessing("approve");
-    const supabase = createClient();
-    const selectedAuction = auctions.find((a) => a.id === auctionId);
-
-    const { error } = await supabase
-      .from("artworks")
-      .update({
+    actionInFlight.current = true;
+    setProcessing(decision);
+    try {
+      const supabase = createClient();
+      const changes = decision === "approve" ? {
         status: "active",
-        auction_id: auctionId || null,
-        lot_number: parsedLotNumber,
+        auction_id: null,
         curator_note: curatorNote.trim(),
         curator_name: reviewerName,
         curated_by: reviewerId,
-        ends_at: selectedAuction?.endsAt ?? computeDefaultEndsAtIso(),
         rejection_reason: null,
-      })
-      .eq("id", lot.id);
-
-    if (error) {
-      setErrorMsg(error.message);
-      setProcessing(null);
-      return;
-    }
-
-    router.refresh();
-  }
-
-  async function handleReject() {
-    setErrorMsg(null);
-    if (!rejectionReason.trim()) {
-      setErrorMsg(
-        "Indiquez le motif ou le complément demandé au vendeur avant de refuser."
-      );
-      return;
-    }
-
-    setProcessing("reject");
-    const supabase = createClient();
-
-    const { error } = await supabase
-      .from("artworks")
-      .update({
+      } : {
         status: "rejected",
         rejection_reason: rejectionReason.trim(),
         curated_by: reviewerId,
-      })
-      .eq("id", lot.id);
+      };
+      const { data, error } = await supabase
+        .from("artworks")
+        .update(changes)
+        .eq("id", lot.id)
+        .eq("status", "pending_curation")
+        .select(decision === "approve" ? "id, opened_at, ends_at" : "id")
+        .maybeSingle();
 
-    if (error) {
-      setErrorMsg(error.message);
+      if (error) {
+        const missingTimingColumn = decision === "approve"
+          && ["42703", "PGRST204"].includes(error.code)
+          && /opened_at/.test(`${error.message} ${error.details ?? ""}`);
+        setErrorMsg(missingTimingColumn
+          ? "Apply migration 0018 before opening a seven-day auction. No opening has been confirmed."
+          : translateDatabaseMessage(error.message));
+        return;
+      }
+      if (!data) {
+        setReviewClosed(true);
+        setErrorMsg("This lot is no longer awaiting review, or your access has changed. Refresh the dashboard before reviewing it again.");
+        router.refresh();
+        return;
+      }
+
+      setReviewClosed(true);
+      if (decision === "approve") {
+        const openedAt = "opened_at" in data && typeof data.opened_at === "string" ? data.opened_at : null;
+        const endsAt = "ends_at" in data && typeof data.ends_at === "string" ? data.ends_at : null;
+        const openedTime = openedAt ? Date.parse(openedAt) : NaN;
+        const closingTime = endsAt ? Date.parse(endsAt) : NaN;
+        if (!Number.isFinite(openedTime) || !Number.isFinite(closingTime) || closingTime <= openedTime) {
+          setErrorMsg("The auction opening time could not be confirmed. Refresh the dashboard and check the lot before taking further action.");
+          router.refresh();
+          return;
+        }
+        setConfirmation(`Auction opened. ${formatClosingSchedule(endsAt)}.`);
+      } else {
+        setConfirmation("Review saved.");
+      }
+      router.refresh();
+    } catch (error) {
+      setErrorMsg(error instanceof Error
+        ? translateDatabaseMessage(error.message)
+        : "Unable to save this review. Please try again.");
+    } finally {
+      actionInFlight.current = false;
       setProcessing(null);
-      return;
     }
-
-    router.refresh();
   }
 
   return (
@@ -162,7 +144,7 @@ export function CurationReviewCard({
           artistName={lot.artist_name}
           palette={lot.visual_palette as VisualPalette}
           imageUrls={lot.image_urls}
-          lotNumber={Number.parseInt(lotNumber, 10) || lot.lot_number}
+          lotNumber={lot.lot_number}
         />
 
         {lot.image_urls.length > 1 && (
@@ -178,7 +160,7 @@ export function CurationReviewCard({
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={url}
-                  alt={`Vue ${idx + 1} — ${lot.title}`}
+                  alt={`View ${idx + 1} — ${lot.title}`}
                   className="h-full w-full object-cover"
                 />
               </a>
@@ -188,10 +170,10 @@ export function CurationReviewCard({
 
         <div className="border-t border-stone-100 pt-3 text-xs text-stone-600">
           <p className="font-mono text-[10px] uppercase tracking-wider text-stone-400">
-            Déposant
+            Consignor
           </p>
           <p className="mt-1 font-medium text-stone-900">
-            {lot.seller_label}
+            {translateSystemLabel(lot.seller_label)}
           </p>
           <p>{lot.seller_location}</p>
         </div>
@@ -201,7 +183,7 @@ export function CurationReviewCard({
       <div className="space-y-5 lg:col-span-7">
         <div className="space-y-1 border-b border-stone-100 pb-4">
           <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-amber-800">
-            En attente de curation · {lot.origin_country}
+            Awaiting review · {lot.origin_country}
             {lot.school_movement ? ` · ${lot.school_movement}` : ""}
           </p>
           <h3 className="font-serif text-3xl font-medium text-stone-950">
@@ -219,7 +201,7 @@ export function CurationReviewCard({
         <div className="grid gap-3 bg-stone-50 p-4 text-xs sm:grid-cols-3">
           <div>
             <p className="font-mono text-[10px] uppercase text-stone-400">
-              Estimation
+              Estimate
             </p>
             <p className="mt-0.5 font-mono font-medium text-stone-900">
               {formatEuro(lot.estimate_low_eur)} –{" "}
@@ -228,7 +210,7 @@ export function CurationReviewCard({
           </div>
           <div>
             <p className="font-mono text-[10px] uppercase text-stone-400">
-              Mise à prix
+              Starting bid
             </p>
             <p className="mt-0.5 font-mono font-medium text-stone-900">
               {formatEuro(lot.starting_price_eur)}
@@ -236,12 +218,12 @@ export function CurationReviewCard({
           </div>
           <div>
             <p className="font-mono text-[10px] uppercase text-stone-400">
-              Réserve
+              Reserve
             </p>
             <p className="mt-0.5 font-mono text-stone-800">
               {lot.reserve_price_eur !== null
                 ? formatEuro(lot.reserve_price_eur)
-                : "Sans réserve"}
+                : "No reserve"}
             </p>
           </div>
         </div>
@@ -249,56 +231,26 @@ export function CurationReviewCard({
         <div className="space-y-3 text-xs leading-relaxed text-stone-700">
           <div>
             <span className="font-mono text-[10px] uppercase tracking-wider text-stone-400">
-              Provenance :
+              Provenance:
             </span>{" "}
             {lot.provenance}
           </div>
           <div>
             <span className="font-mono text-[10px] uppercase tracking-wider text-stone-400">
-              État :
+              Condition:
             </span>{" "}
             {lot.condition_report}
           </div>
         </div>
 
-        <div className="grid gap-4 border-t border-stone-100 pt-4 sm:grid-cols-3">
-          <div className="space-y-1.5 sm:col-span-2">
-            <label
-              htmlFor={`auction-${lot.id}`}
-              className="block font-mono text-[10px] uppercase tracking-[0.18em] text-stone-500"
-            >
-              Vente thématique assignée
-            </label>
-            <select
-              id={`auction-${lot.id}`}
-              value={auctionId}
-              onChange={(e) => handleAuctionChange(e.target.value)}
-              className="w-full border border-stone-300 bg-white px-3 py-2 text-xs text-stone-900 focus:border-stone-700 focus:outline-none"
-            >
-              {auctions.map((a) => (
-                <option key={a.id} value={a.id}>
-                  Vente N° {String(a.saleNumber).padStart(2, "0")} — {a.title}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="space-y-1.5">
-            <label
-              htmlFor={`lot-num-${lot.id}`}
-              className="block font-mono text-[10px] uppercase tracking-[0.18em] text-stone-500"
-            >
-              N° de lot
-            </label>
-            <input
-              id={`lot-num-${lot.id}`}
-              type="number"
-              min={1}
-              value={lotNumber}
-              onChange={(e) => setLotNumber(e.target.value)}
-              className="w-full border border-stone-300 bg-white px-3 py-2 font-mono text-xs text-stone-950 focus:border-stone-700 focus:outline-none"
-            />
-          </div>
+        <div className="space-y-1.5 border-t border-stone-100 pt-4">
+          <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-stone-500">
+            Auction duration · 7 days
+          </p>
+          <p className="text-sm text-stone-700">
+            Bidding opens when you approve this lot and runs for seven full days.
+            The closing time is set automatically when bidding opens.
+          </p>
         </div>
 
         <div className="space-y-1.5">
@@ -306,11 +258,12 @@ export function CurationReviewCard({
             htmlFor={`note-${lot.id}`}
             className="block font-mono text-[10px] uppercase tracking-[0.18em] text-stone-500"
           >
-            Note curatoriale publiée (« L&apos;œil du curateur »)
+            Catalogue note for publication
           </label>
           <textarea
             id={`note-${lot.id}`}
             rows={3}
+            placeholder="Materials, technique, period, maker or author, marks and provenance."
             value={curatorNote}
             onChange={(e) => setCuratorNote(e.target.value)}
             className="w-full border border-stone-300 bg-white px-3 py-2 text-xs leading-relaxed text-stone-950 focus:border-stone-700 focus:outline-none"
@@ -322,12 +275,12 @@ export function CurationReviewCard({
             htmlFor={`reject-${lot.id}`}
             className="block font-mono text-[10px] uppercase tracking-[0.18em] text-stone-500"
           >
-            Motif de refus ou complément demandé (si non retenu)
+            Reason for rejection or request for further information
           </label>
           <input
             id={`reject-${lot.id}`}
             type="text"
-            placeholder="Ex. Merci de joindre une photo nette du verso et une date d'acquisition."
+            placeholder="For example: please provide a clear photograph of any marks, signatures or labels and the acquisition date."
             value={rejectionReason}
             onChange={(e) => setRejectionReason(e.target.value)}
             className="w-full border border-stone-300 bg-white px-3 py-2 text-xs text-stone-950 focus:border-stone-700 focus:outline-none"
@@ -335,32 +288,38 @@ export function CurationReviewCard({
         </div>
 
         {errorMsg && (
-          <div className="border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-900">
+          <div role="alert" className="border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-900">
             {errorMsg}
           </div>
+        )}
+
+        {confirmation && (
+          <p role="status" className="border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-950">
+            {confirmation}
+          </p>
         )}
 
         <div className="flex flex-wrap items-center gap-3 pt-1">
           <button
             type="button"
-            disabled={processing !== null}
-            onClick={handleApprove}
+            disabled={processing !== null || reviewClosed}
+            onClick={() => handleReview("approve")}
             className="bg-stone-950 px-5 py-2.5 text-xs font-medium text-stone-50 transition-colors hover:bg-stone-800 disabled:opacity-50"
           >
             {processing === "approve"
-              ? "Publication..."
-              : "Valider & publier aux enchères"}
+              ? "Publishing..."
+              : "Approve and open for 7 days"}
           </button>
 
           <button
             type="button"
-            disabled={processing !== null}
-            onClick={handleReject}
+            disabled={processing !== null || reviewClosed}
+            onClick={() => handleReview("reject")}
             className="border border-stone-300 bg-white px-4 py-2.5 text-xs font-medium text-stone-800 transition-colors hover:border-red-400 hover:text-red-900 disabled:opacity-50"
           >
             {processing === "reject"
-              ? "Enregistrement..."
-              : "Refuser / Demander un complément"}
+              ? "Saving..."
+              : "Reject / Request more information"}
           </button>
         </div>
       </div>
