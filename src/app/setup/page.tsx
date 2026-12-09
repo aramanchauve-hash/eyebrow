@@ -6,6 +6,7 @@ import { getSupabaseConfigStatus } from "@/lib/supabase/config";
 async function SetupStatusCard() {
   const { configured, projectHost } = getSupabaseConfigStatus();
   const { mode, artworks } = await getHomeData();
+  const databaseLotCount = artworks.filter((lot) => !lot.editorialCode).length;
 
   return (
     <section className="border border-stone-200 bg-white p-6">
@@ -35,7 +36,7 @@ async function SetupStatusCard() {
           }`}
         >
           {mode === "supabase"
-            ? `${artworks.length} individual lot${artworks.length !== 1 ? "s" : ""} loaded from PostgreSQL`
+            ? `${databaseLotCount} individual lot${databaseLotCount !== 1 ? "s" : ""} loaded from PostgreSQL`
             : "Local preview mode is active"}
         </span>
       </div>
@@ -104,6 +105,9 @@ export default function SetupPage() {
               English catalogue text. Apply migration 0018 before opening new
               auctions: it sets their fixed 168-hour bidding window while
               preserving the marketplace ownership and relisting flows.
+              Migrations 0019 and 0020 assign catalogue numbers to the
+              Scandinavian furniture requests and let curators manage their
+              publication in the database.
             </p>
           </li>
 

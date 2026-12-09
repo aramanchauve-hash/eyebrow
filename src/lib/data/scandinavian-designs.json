@@ -18,7 +18,8 @@
       "sourceUrl": "https://commons.wikimedia.org/wiki/File:Model_3107_Chair_red.jpg",
       "license": "CC BY-SA 2.0",
       "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0/"
-    }
+    },
+    "editorialCode": "S01"
   },
   {
     "slug": "poul-kjaerholm-pk61",
@@ -31,7 +32,8 @@
     "note": "The square glass top reveals how the four steel sections meet beneath it. Kjærholm designed the low table as a companion to his PK22 lounge chair.",
     "sourceName": "Fritz Hansen",
     "sourceUrl": "https://fritzhansen.com/products/pk61-coffee-table-glass-pk61gl",
-    "imageUrls": []
+    "imageUrls": [],
+    "editorialCode": "S02"
   },
   {
     "slug": "kajsa-nisse-strinning-string-shelving",
@@ -52,7 +54,8 @@
       "sourceUrl": "https://commons.wikimedia.org/wiki/File:Stringhylla.jpg",
       "license": "CC BY-SA 3.0",
       "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/"
-    }
+    },
+    "editorialCode": "S03"
   },
   {
     "slug": "josef-frank-cabinet-2192",
@@ -65,7 +68,8 @@
     "note": "Frank designed this cabinet for Svenskt Tenn. Its unevenly ribbed doors earned it the nickname “Corrugated Paper Cabinet”. Look closely at the brass hinges and you’ll see small acorn finials.",
     "sourceName": "Svenskt Tenn",
     "sourceUrl": "https://www.svenskttenn.com/us/en/range/furniture/cupboards-cabinets-sideboards/cabinet-2192/100244/",
-    "imageUrls": []
+    "imageUrls": [],
+    "editorialCode": "S04"
   },
   {
     "slug": "terje-ekstrom-ekstrem",
@@ -86,6 +90,7 @@
       "sourceUrl": "https://commons.wikimedia.org/wiki/File:Ekstrem_by_Terje_Ekstr%C3%B8m.jpg",
       "license": "CC0 1.0",
       "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
-    }
+    },
+    "editorialCode": "S05"
   }
 ]

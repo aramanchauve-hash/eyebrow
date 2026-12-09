@@ -455,7 +455,13 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      catalogue_consignment_requests: {
+        Row: {
+          id: string | null
+          slug: string | null
+        }
+        Relationships: []
+      }
     }
     Functions: {
       close_auction_sale: { Args: { p_auction_id: string }; Returns: Json }

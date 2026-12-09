@@ -1,5 +1,6 @@
 import { createPublicClient, getSupabaseConfigStatus } from "@/lib/supabase/config";
 import { SEED_ARTWORKS, SEED_BIDS } from "@/lib/data/seed-catalog";
+import { SCANDINAVIAN_CONSIGNMENT_CALLS } from "@/lib/data/scandinavian-designs";
 import { isLotCategory, type LotCategory } from "@/lib/lot-categories";
 import { translateSystemLabel } from "@/lib/system-labels";
 import type {
@@ -90,6 +91,18 @@ const LEGACY_ARTWORK_FIELDS =
 const seededCategories = new Map<string, LotCategory>(
   SEED_ARTWORKS.map((lot) => [lot.slug, lot.category])
 );
+const consignmentSlugs = new Set(SCANDINAVIAN_CONSIGNMENT_CALLS.map((lot) => lot.slug));
+
+function missingConsignmentView(error: { code: string; message: string } | null): boolean {
+  if (!error) return false;
+  if (error.code === "42P01") {
+    return /relation ["'](?:public\.)?catalogue_consignment_requests["'] does not exist/i.test(error.message);
+  }
+  if (error.code === "PGRST205") {
+    return /could not find the table ['"]public\.catalogue_consignment_requests['"] in the schema cache/i.test(error.message);
+  }
+  return false;
+}
 
 const VALID_PALETTES = new Set<VisualPalette>([
   "carpathian-ochre",
@@ -263,6 +276,19 @@ export async function getHomeData(): Promise<{
     const ownerLookup = await getProfileLookup(Array.from(new Set(ownerIds)));
     const artworks = artworksData.map((row) => mapArtworkRow(row, ownerLookup));
 
+    // A published reserved slug establishes DB authority for the whole series,
+    // including other requests an editor may have individually withdrawn.
+    if (!artworks.some((lot) => consignmentSlugs.has(lot.slug))) {
+      try {
+        const { error } = await supabase.from("catalogue_consignment_requests").select("id").limit(0);
+        // The installed view also establishes authority when every call has
+        // been withdrawn. Permission, network and other errors never republish.
+        if (missingConsignmentView(error)) artworks.push(...SCANDINAVIAN_CONSIGNMENT_CALLS);
+      } catch {
+        // Keep the successful real inventory query intact on a failed check.
+      }
+    }
+
     return {
       mode: "supabase",
       artworks,
@@ -313,6 +339,9 @@ export async function getArtworkDetail(slug: string): Promise<{
       Number(isReferenceLot(b) === isReferenceLot(artwork)) - Number(isReferenceLot(a) === isReferenceLot(artwork))
     )
     .slice(0, 3);
+  if (artwork.editorialCode) {
+    return { mode, artwork, bids: [], ownershipEvents: [], otherLots };
+  }
   const round = artwork.auctionRound ?? 1;
   let bids = mode === "supabase" ? [] : (SEED_BIDS[artwork.id] ?? [])
     .filter((bid) => (bid.auctionRound ?? 1) === round);

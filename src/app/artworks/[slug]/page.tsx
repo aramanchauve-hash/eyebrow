@@ -50,6 +50,7 @@ async function ArtworkContent({
   }
   const isReference = isReferenceLot(artwork);
   const isSeeking = isSeekingConsignment(artwork);
+  const editorialCode = isSeeking ? artwork.editorialCode : undefined;
   const hasIndividualPiece = !isReference && !isSeeking;
   const design = isSeeking ? scandinavianDesigns.find((model) => model.slug === artwork.slug) : undefined;
   const modelPhoto = design?.imageUrls.includes(artwork.imageUrls[0]) ? design.photo : undefined;
@@ -95,7 +96,7 @@ async function ArtworkContent({
         </Link>
         <span>/</span>
         <span className="text-stone-900">
-          {isReference ? "Reference" : isSeeking ? "Request" : "Lot"} {String(artwork.lotNumber).padStart(2, "0")} · {artwork.title}
+          {editorialCode ? "Request" : isReference ? "Reference" : "Lot"} {editorialCode ?? String(artwork.lotNumber).padStart(2, "0")} · {artwork.title}
         </span>
       </nav>
 
