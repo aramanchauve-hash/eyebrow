@@ -20,6 +20,8 @@ export type CatalogMode = "supabase" | "seed-fallback" | "demo-local";
 
 export interface ArtworkLot {
   id: string;
+  /** Public identifier for a house request before a database lot number is assigned. */
+  editorialCode?: string;
   category: LotCategory;
   slug: string;
   lotNumber: number;

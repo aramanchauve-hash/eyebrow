@@ -16,6 +16,7 @@ export function ArtworkCard({ lot }: ArtworkCardProps) {
   const nowMs = useClock();
   const isReference = isReferenceLot(lot);
   const isSeeking = isSeekingConsignment(lot);
+  const editorialCode = isSeeking ? lot.editorialCode : undefined;
   const isAwaitingResult = !isReference && isLotAwaitingResult(lot, nowMs);
   const isSold = lot.status === "sold";
   const acceptsOffers = isSold && Boolean(lot.ownerId) && lot.openToOffers === true;
@@ -38,7 +39,7 @@ export function ArtworkCard({ lot }: ArtworkCardProps) {
               artistName={lot.artistName}
               palette={lot.visualPalette}
               imageUrls={lot.imageUrls}
-              lotNumber={lot.lotNumber}
+              lotNumber={editorialCode ? undefined : lot.lotNumber}
               className="transition-transform duration-300 group-hover:scale-[1.01]"
             />
             {isSeeking && <figcaption className="mt-1 text-xs text-stone-600">Model example</figcaption>}
@@ -48,7 +49,7 @@ export function ArtworkCard({ lot }: ArtworkCardProps) {
         <div className="space-y-1.5">
           <div className="flex items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-[0.18em] text-stone-500">
             <span>
-              {isReference ? "Ref." : isSeeking ? "Request" : "Lot"} {String(lot.lotNumber).padStart(2, "0")} · {getLotCategoryLabel(lot.category)}
+              {editorialCode ? "Request" : isReference ? "Ref." : "Lot"} {editorialCode ?? String(lot.lotNumber).padStart(2, "0")} · {getLotCategoryLabel(lot.category)}
             </span>
             {isSeeking ? (
               <span className="rounded-full bg-[#e6ede8] px-2 py-0.5 text-[9px] text-[#233c32]">
