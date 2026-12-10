@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useSearchParams } from "next/navigation";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArtworkCard } from "@/components/artwork-card";
 import { hasCataloguePrice, isReferenceLot, isSeekingConsignment } from "@/lib/data/catalog";
 import { getLotCategoryLabel, isLotCategory, LOT_CATEGORIES, type LotCategory } from "@/lib/lot-categories";
@@ -32,6 +32,18 @@ export function LotsBrowser({ lots, demo }: { lots: ArtworkLot[]; demo: boolean 
   const [sortBy, setSortBy] = useState<SortKey>("lot");
   const resultsHeading = useRef<HTMLHeadingElement>(null);
   const countries = useMemo(() => Array.from(new Set(lots.map((lot) => lot.originCountry))).sort((a, b) => a.localeCompare(b, "en-GB")), [lots]);
+
+  useEffect(() => {
+    // The catalogue can arrive after Next's initial anchor-scroll attempt.
+    // Restore it once on mount without scrolling again when filters change.
+    const frame = window.requestAnimationFrame(() => {
+      const target = window.location.hash.slice(1);
+      if (target === "lots" || target === "catalogue-results") {
+        document.getElementById(target)?.scrollIntoView({ block: "start" });
+      }
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, []);
 
   const filtered = useMemo(() => {
     return lots.filter((lot) =>
