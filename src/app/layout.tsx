@@ -24,7 +24,7 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "eyebrow · Lifestyle auctions",
   description:
-    "Browse artworks, clothing, designer furniture, objects of interest, curiosities and memorabilia. Each item is offered as an individual lot.",
+    "Browse artworks, clothing, designer furniture, curiosities and memorabilia. Each item is offered as an individual lot.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

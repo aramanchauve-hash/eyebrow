@@ -25,7 +25,7 @@ export const OBJECT_PREVIEWS: ArtworkLot[] = [
     ...objectPreview,
     id: "seed-theiere-modele-musee",
     slug: "theiere-modele-musee",
-    category: "objects",
+    category: "curiosities",
     lotNumber: 17,
     title: "Geometric Silver-Plated Teapot",
     artistName: "Christopher Dresser (design), James Dixon & Sons (manufacture)",
