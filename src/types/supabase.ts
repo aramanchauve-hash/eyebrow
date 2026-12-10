@@ -360,6 +360,13 @@ export type Database = {
           },
         ]
       }
+      catalogue_imports: {
+        Row: { batch: string }
+        ComputedFields: never
+        Insert: { batch: string }
+        Update: { batch?: string }
+        Relationships: []
+      }
       ownership_events: {
         Row: {
           artwork_id: string

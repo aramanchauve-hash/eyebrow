@@ -6,12 +6,15 @@ import { ArtworkStage } from "@/components/artwork-stage";
 import { BidPanel } from "@/components/bid-panel";
 import { SellerInvitation } from "@/components/seller-invitation";
 import { scandinavianDesigns } from "@/lib/data/scandinavian-designs";
+import { archivalClothingDesigns } from "@/lib/data/archival-clothing";
 import { formatEuro, getArtworkDetail, isReferenceLot, isSeekingConsignment } from "@/lib/data/catalog";
 import { getSupabaseConfigStatus } from "@/lib/supabase/config";
 import { getLotCategoryLabel } from "@/lib/lot-categories";
 import type { OwnershipEventType } from "@/types/catalog";
 import furnitureCredits from "../../../../public/furniture/credits.json";
 import objectCredits from "../../../../public/objects/credits.json";
+
+const consignmentDesigns = [...scandinavianDesigns, ...archivalClothingDesigns];
 
 const ownershipEventLabels: Record<OwnershipEventType, string> = {
   consigned: "Consigned for auction",
@@ -52,8 +55,8 @@ async function ArtworkContent({
   const isSeeking = isSeekingConsignment(artwork);
   const editorialCode = isSeeking ? artwork.editorialCode : undefined;
   const hasIndividualPiece = !isReference && !isSeeking;
-  const design = isSeeking ? scandinavianDesigns.find((model) => model.slug === artwork.slug) : undefined;
-  const modelPhoto = design?.imageUrls.includes(artwork.imageUrls[0]) ? design.photo : undefined;
+  const design = isSeeking ? consignmentDesigns.find((model) => model.slug === artwork.slug) : undefined;
+  const modelPhoto = design && "photo" in design && design.imageUrls.includes(artwork.imageUrls[0]) ? design.photo : undefined;
   const hasOwner = artwork.status === "sold" && Boolean(artwork.ownerId);
   // Newest first. A relisting starts a fresh round for the same piece.
   const relistingIndex = ownershipEvents.findIndex((event) => event.eventType === "relisted");

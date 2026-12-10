@@ -1,6 +1,7 @@
 import { createPublicClient, getSupabaseConfigStatus } from "@/lib/supabase/config";
 import { SEED_ARTWORKS, SEED_BIDS } from "@/lib/data/seed-catalog";
 import { SCANDINAVIAN_CONSIGNMENT_CALLS } from "@/lib/data/scandinavian-designs";
+import { ARCHIVAL_CLOTHING_CALLS } from "@/lib/data/archival-clothing";
 import { isLotCategory, type LotCategory } from "@/lib/lot-categories";
 import { translateSystemLabel } from "@/lib/system-labels";
 import type {
@@ -92,14 +93,15 @@ const seededCategories = new Map<string, LotCategory>(
   SEED_ARTWORKS.map((lot) => [lot.slug, lot.category])
 );
 const consignmentSlugs = new Set(SCANDINAVIAN_CONSIGNMENT_CALLS.map((lot) => lot.slug));
+const clothingSlugs = new Set(ARCHIVAL_CLOTHING_CALLS.map((lot) => lot.slug));
 
-function missingConsignmentView(error: { code: string; message: string } | null): boolean {
+function missingCatalogueRelation(error: { code: string; message: string } | null, relation: string): boolean {
   if (!error) return false;
   if (error.code === "42P01") {
-    return /relation ["'](?:public\.)?catalogue_consignment_requests["'] does not exist/i.test(error.message);
+    return /relation ["'](?:public\.)?(\w+)["'] does not exist/i.exec(error.message)?.[1] === relation;
   }
   if (error.code === "PGRST205") {
-    return /could not find the table ['"]public\.catalogue_consignment_requests['"] in the schema cache/i.test(error.message);
+    return /could not find the table ['"]public\.(\w+)['"] in the schema cache/i.exec(error.message)?.[1] === relation;
   }
   return false;
 }
@@ -284,9 +286,22 @@ export async function getHomeData(): Promise<{
         const { error } = await supabase.from("catalogue_consignment_requests").select("id").limit(0);
         // The installed view also establishes authority when every call has
         // been withdrawn. Permission, network and other errors never republish.
-        if (missingConsignmentView(error)) artworks.push(...SCANDINAVIAN_CONSIGNMENT_CALLS);
+        if (missingCatalogueRelation(error, "catalogue_consignment_requests")) artworks.push(...SCANDINAVIAN_CONSIGNMENT_CALLS);
       } catch {
         // Keep the successful real inventory query intact on a failed check.
+      }
+    }
+
+    if (!artworks.some((lot) => clothingSlugs.has(lot.slug))) {
+      try {
+        const { data, error } = await supabase.from("catalogue_imports")
+          .select("batch").eq("batch", "archival-clothing-01").limit(1);
+        // The import receipt survives if editors withdraw every request.
+        if ((!error && data?.length === 0) || missingCatalogueRelation(error, "catalogue_imports")) {
+          artworks.push(...ARCHIVAL_CLOTHING_CALLS);
+        }
+      } catch {
+        // Keep real inventory visible when the import state cannot be confirmed.
       }
     }
 
