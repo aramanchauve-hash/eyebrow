@@ -3,7 +3,8 @@ export const LOT_CATEGORIES = [
   { value: "objects", label: "Objects of interest" },
   { value: "curiosities", label: "Curiosities" },
   { value: "memorabilia", label: "Memorabilia" },
-  { value: "art", label: "Fine art" },
+  { value: "art", label: "Artworks" },
+  { value: "clothing", label: "Clothing" },
   { value: "other", label: "Other items" },
 ] as const;
 

@@ -1,0 +1,86 @@
+{
+  "notice": "Open-access museum images used as editorial category references. These images do not depict inventory offered for sale.",
+  "retrieved": "2026-12-10",
+  "images": [
+    {
+      "file": "artworks.jpg",
+      "museum": "The Metropolitan Museum of Art",
+      "museum_id": 436535,
+      "accession_number": "1993.132",
+      "title": "Wheat Field with Cypresses",
+      "date": "1889",
+      "creator": [
+        {
+          "description": "Vincent van Gogh (Dutch, 1853–1890)",
+          "qualifier": null,
+          "role": "artist"
+        }
+      ],
+      "medium": "Oil on canvas",
+      "dimensions": "28 13/16 × 36 3/4 in. (73.2 × 93.4 cm)",
+      "object_url": "https://www.metmuseum.org/art/collection/search/436535",
+      "metadata_url": "https://collectionapi.metmuseum.org/public/collection/v1/objects/436535",
+      "image_url": "https://images.metmuseum.org/CRDImages/ep/web-large/DP-42549-001.jpg",
+      "license": "CC0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "credit_line": "Purchase, The Annenberg Foundation Gift, 1993",
+      "image_credit": null,
+      "sha256": "494fd67bd4d06030df62471c7b2cc5f6924255b79fd7d73ce8090b6a091bc065",
+      "bytes": 158333,
+      "image_dimensions": {
+        "width": "599",
+        "height": "477"
+      },
+      "culture": [],
+      "usage_note": "Editorial category image from a museum collection. It does not depict a consigned item offered for sale.",
+      "is_public_domain": true,
+      "derivative_note": "Optimised as a progressive JPEG at quality 84 with metadata removed. No crop or content edits."
+    },
+    {
+      "file": "clothing.jpg",
+      "museum": "The Metropolitan Museum of Art",
+      "museum_id": 157601,
+      "accession_number": "2009.300.2740a, b",
+      "title": "Evening dress",
+      "date": "ca. 1892",
+      "creator": [
+        {
+          "description": "House of Worth (French, 1858–1956)",
+          "qualifier": null,
+          "role": "design house"
+        },
+        {
+          "description": "Charles Frederick Worth",
+          "qualifier": "attributed to",
+          "role": "designer"
+        },
+        {
+          "description": "Jean-Philippe Worth",
+          "qualifier": "attributed to",
+          "role": "designer"
+        }
+      ],
+      "medium": "silk",
+      "dimensions": "",
+      "object_url": "https://www.metmuseum.org/art/collection/search/157601",
+      "metadata_url": "https://collectionapi.metmuseum.org/public/collection/v1/objects/157601",
+      "image_url": "https://images.metmuseum.org/CRDImages/ci/web-large/44.90.1a-b_front_CP4.jpg",
+      "license": "CC0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "credit_line": "Brooklyn Museum Costume Collection at The Metropolitan Museum of Art, Gift of the Brooklyn Museum, 2009; Gift of General William G. Bates, 1944",
+      "image_credit": null,
+      "sha256": "6ef6048ccad7e931e69931bdf36519f40219848bf6d2acf28c5efeafdeb338e5",
+      "bytes": 42413,
+      "image_dimensions": {
+        "width": "388",
+        "height": "625"
+      },
+      "culture": [
+        "French"
+      ],
+      "usage_note": "Editorial category image from a museum collection. It does not depict a consigned item offered for sale.",
+      "is_public_domain": true,
+      "derivative_note": "Optimised as a progressive JPEG at quality 84 with metadata removed. No crop or content edits."
+    }
+  ]
+}

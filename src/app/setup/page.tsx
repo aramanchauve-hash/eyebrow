@@ -107,7 +107,8 @@ export default function SetupPage() {
               preserving the marketplace ownership and relisting flows.
               Migrations 0019 and 0020 assign catalogue numbers to the
               Scandinavian furniture requests and let curators manage their
-              publication in the database.
+              publication in the database. Migrations 0021 and 0022 add four
+              fashion requests and enable the Clothing category for new lots.
             </p>
           </li>
 
