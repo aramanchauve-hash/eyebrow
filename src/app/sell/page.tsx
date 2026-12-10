@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
   title: "Submit a piece for auction · eyebrow",
-  description: "Submit artworks, clothing, designer furniture, objects of interest, curiosities and memorabilia to eyebrow. Our team reviews each piece for auction as an individual lot.",
+  description: "Submit artworks, clothing, designer furniture, curiosities and memorabilia to eyebrow. Our team reviews each piece for auction as an individual lot.",
 };
 
 function SellSkeleton() {

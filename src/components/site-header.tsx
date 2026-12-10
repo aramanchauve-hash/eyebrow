@@ -13,6 +13,7 @@ export function SiteHeader() {
         </Link>
         <nav aria-label="Main navigation" className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-stone-700 sm:gap-x-7">
           <Link href="/#lots" className="hover:underline hover:underline-offset-4">Catalogue</Link>
+          <Link href="/?category=clothing#catalogue-results" className="hover:underline hover:underline-offset-4">Clothing</Link>
           <Link href="/collections" className="hover:underline hover:underline-offset-4">Collectors’ market</Link>
           <Link href="/#personal-shopper" className="hidden hover:underline hover:underline-offset-4 lg:inline">About the house</Link>
           <Link href="/sell" className="border-b border-[#758573] pb-0.5 font-medium text-[#233c32] hover:border-[#233c32]">Submit a piece</Link>
