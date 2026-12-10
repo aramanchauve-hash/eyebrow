@@ -12,8 +12,10 @@ interface ConsignmentDesign {
 
 type ModelDetails = Pick<ArtworkLot, "category" | "schoolMovement" | "yearCreated" | "dimensions" | "imageUrls">;
 
+export type EditorialConsignmentCall = ArtworkLot & { editorialCode: string };
+
 /** An editorial request has a public code until the database assigns an inventory lot number. */
-export function createConsignmentCall(design: ConsignmentDesign, details: ModelDetails): ArtworkLot {
+export function createConsignmentCall(design: ConsignmentDesign, details: ModelDetails): EditorialConsignmentCall {
   return {
     ...details,
     id: `editorial:${design.slug}`,

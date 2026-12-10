@@ -1,6 +1,8 @@
 import { createConsignmentCall } from "./consignment-call";
 import records from "./scandinavian-designs.json";
 
+export type { EditorialConsignmentCall } from "./consignment-call";
+
 interface ScandinavianDesign {
   editorialCode: string;
   slug: string;
