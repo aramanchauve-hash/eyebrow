@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
   title: "Submit a piece for auction · eyebrow",
-  description: "Submit designer furniture, objects of interest, curiosities and memorabilia to eyebrow. Our team reviews each piece for auction as an individual lot.",
+  description: "Submit artworks, clothing, designer furniture, objects of interest, curiosities and memorabilia to eyebrow. Our team reviews each piece for auction as an individual lot.",
 };
 
 function SellSkeleton() {
@@ -35,8 +35,8 @@ async function SellContent() {
             Submit a piece for auction
           </h1>
           <p className="max-w-2xl text-base leading-relaxed text-stone-600">
-            An architect’s armchair, a pocket globe or a signed concert
-            programme? Tell us how it came into your hands. Our specialists
+            An architect’s armchair, a signed print or a vintage coat?
+            Tell us how it came into your hands. Our specialists
             review each piece before offering it as an individual lot.
           </p>
           {configured ? (
@@ -64,7 +64,7 @@ async function SellContent() {
             </h2>
             <p className="mt-2 text-xs leading-relaxed text-stone-600">
               Give its dimensions and describe its condition. Photograph the whole
-              piece, then take a close-up of any signature, stamp or maker’s mark.
+              piece, then take a close-up of any signature, label, stamp or maker’s mark.
             </p>
           </div>
           <div className="border border-stone-200 bg-white p-6">
@@ -132,8 +132,8 @@ async function SellContent() {
           Submit a piece for auction
         </h1>
         <p className="text-sm leading-relaxed text-stone-600">
-          Submit one piece at a time, whether it’s furniture, a collectable or
-          a piece of memorabilia. You can follow the review in your account.
+          Submit artworks, clothing, furniture and collectables one piece at a
+          time. You can follow the review in your account.
         </p>
         <p className="text-sm leading-relaxed text-stone-600">
           You’re submitting this piece as{" "}

@@ -17,6 +17,8 @@ const featuredCategories = [
   { category: "objects", image: "/objects/teapot.jpg", tone: "bg-[#dfd7c7]" },
   { category: "curiosities", image: "/objects/microscope.jpg", tone: "bg-[#d1d2b9]" },
   { category: "memorabilia", image: "/objects/baseball-card.jpg", tone: "bg-[#e2d4b8]" },
+  { category: "art", image: "/categories/artworks.jpg", tone: "bg-[#d9d3c4]" },
+  { category: "clothing", image: "/categories/clothing.jpg", tone: "bg-[#dcd2c9]" },
 ] as const;
 
 const selectClass = "block max-w-full border border-stone-300 bg-[#fffdf9] px-3 py-2 text-sm text-stone-800 focus-visible:outline-[#244839]";
@@ -69,18 +71,18 @@ export function LotsBrowser({ lots, demo }: { lots: ArtworkLot[]; demo: boolean 
       <h2 className="mb-5 font-serif text-4xl font-medium tracking-tight text-[#233c32] sm:text-5xl">
         Browse by category
       </h2>
-      <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-6">
         {featuredCategories.map((entry) => (
           <button key={entry.category} type="button" aria-pressed={category === entry.category} aria-controls="catalogue-results"
             onClick={() => exploreCategory(entry.category)}
-            className="group min-w-0 text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#244839]">
-            <span className={`relative block aspect-[1.65] overflow-hidden ${entry.tone}`}>
-              <Image src={entry.image} alt="" fill sizes="(min-width: 1024px) 25vw, 50vw"
+            className="group flex h-full min-w-0 flex-col text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#244839]">
+            <span className={`relative block aspect-[1.65] w-full shrink-0 overflow-hidden ${entry.tone}`}>
+              <Image src={entry.image} alt="" fill sizes="(min-width: 1280px) 180px, (min-width: 640px) 33vw, 50vw"
                 className={`object-contain py-2 mix-blend-multiply transition-transform duration-300 motion-safe:group-hover:scale-105 sm:py-3 ${entry.category === "memorabilia" ? "-rotate-3" : ""}`} />
             </span>
-            <span className={`flex items-baseline justify-between gap-1 border-b pb-2 pt-2.5 text-[#213e32] ${category === entry.category ? "border-b-2 border-[#27503e]" : "border-[#c9c4b8]"}`}>
-              <span className="font-serif text-xl font-medium leading-tight sm:text-2xl">{getLotCategoryLabel(entry.category)}</span>
-              <span aria-hidden="true" className="text-sm">→</span>
+            <span className={`flex min-h-[4.25rem] w-full flex-1 items-start justify-between gap-2 border-b pb-2 pt-2.5 text-[#213e32] ${category === entry.category ? "border-b-2 border-[#27503e]" : "border-[#c9c4b8]"}`}>
+              <span className="font-serif text-xl font-medium leading-tight sm:text-2xl xl:text-xl">{getLotCategoryLabel(entry.category)}</span>
+              <span aria-hidden="true" className="mt-0.5 shrink-0 text-sm">→</span>
             </span>
           </button>
         ))}
