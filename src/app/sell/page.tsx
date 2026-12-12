@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
   title: "Submit a piece for auction · eyebrow",
-  description: "Submit artworks, clothing, designer furniture, curiosities and memorabilia to eyebrow. Our team reviews each piece for auction as an individual lot.",
+  description: "Submit clothing, designer furniture, curiosities and artworks to eyebrow. Our team reviews each piece for auction as an individual lot.",
 };
 
 function SellSkeleton() {
@@ -75,9 +75,8 @@ async function SellContent() {
               Tell us its history
             </h2>
             <p className="mt-2 text-xs leading-relaxed text-stone-600">
-              Tell us what you know about its provenance and give your estimate.
-              For sports or entertainment memorabilia, include the team,
-              performer or event it relates to.
+              Tell us where the piece came from, who owned it and how much
+              you think it’s worth.
             </p>
           </div>
           <div className="border border-stone-200 bg-white p-6">
@@ -132,7 +131,7 @@ async function SellContent() {
           Submit a piece for auction
         </h1>
         <p className="text-sm leading-relaxed text-stone-600">
-          Submit artworks, clothing, furniture and collectables one piece at a
+          Submit clothing, furniture, curiosities and artworks one piece at a
           time. You can follow the review in your account.
         </p>
         <p className="text-sm leading-relaxed text-stone-600">

@@ -128,8 +128,10 @@ function missingColumn(error: { code: string; message: string } | null, column: 
 
 function mapArtworkRow(row: DbArtworkRow, ownerLookup: Map<string, DbProfileMiniRow>): ArtworkLot {
   const owner = row.owner_id ? ownerLookup.get(row.owner_id) : undefined;
-  // Older catalogues store decorative objects under the retired category.
-  const category = row.category === "objects" ? "curiosities" : (row.category ?? seededCategories.get(row.slug));
+  // Keep lots stored under retired categories discoverable in Curiosities.
+  const category = row.category === "objects" || row.category === "memorabilia"
+    ? "curiosities"
+    : (row.category ?? seededCategories.get(row.slug));
   return {
     id: row.id,
     category: isLotCategory(category) ? category : "other",

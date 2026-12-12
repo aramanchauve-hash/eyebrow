@@ -19,8 +19,8 @@ function HomeHero() {
           The joy of<br /> <em className="font-normal">the find.</em>
         </h1>
         <p className="mt-2 max-w-md text-base leading-relaxed text-[#f0ede1] sm:text-lg">
-          An armchair for the sitting room, a curiosity for the shelf, a trading
-          card to complete a set. Bidding on each new lot runs for one week.
+          An armchair for the sitting room, a curiosity for the shelf, a vintage
+          coat for winter. Bidding on each new lot runs for one week.
           We ship it to the winning bidder via UPS.
         </p>
         <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-4">

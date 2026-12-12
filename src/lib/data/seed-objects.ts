@@ -59,7 +59,7 @@ export const OBJECT_PREVIEWS: ArtworkLot[] = [
     ...objectPreview,
     id: "seed-carte-keefe-baseball",
     slug: "carte-keefe-baseball",
-    category: "memorabilia",
+    category: "curiosities",
     lotNumber: 19,
     title: "Timothy Keefe Baseball Card",
     artistName: "Allen & Ginter (publisher), Lindner, Eddy & Claus (lithographer)",

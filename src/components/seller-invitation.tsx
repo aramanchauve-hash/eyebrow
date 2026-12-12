@@ -25,8 +25,8 @@ export function SellerInvitation() {
         Have a piece to sell?
       </h2>
       <p className="mt-2 max-w-xl text-sm leading-relaxed text-stone-700">
-        We’re looking for artworks, clothing, designer furniture, curiosities
-        and memorabilia. Tell us the story of your piece and submit it for
+        We’re looking for clothing, designer furniture, curiosities and
+        artworks. Tell us the story of your piece and submit it for
         auction as an individual lot.
       </p>
       <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-3">
