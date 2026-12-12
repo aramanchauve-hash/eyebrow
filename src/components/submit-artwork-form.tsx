@@ -602,7 +602,7 @@ export function SubmitArtworkForm({
             id="sell-note"
             rows={3}
             required
-            placeholder="Tell us its story. For memorabilia, name the team, performer or event if known."
+            placeholder="Tell us the story of your piece and what makes it distinctive."
             value={curatorNote}
             onChange={(e) => setCuratorNote(e.target.value)}
             className="w-full border border-stone-300 bg-white px-3 py-2 text-sm text-stone-950 focus:border-stone-700 focus:outline-none"

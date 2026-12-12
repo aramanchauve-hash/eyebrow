@@ -1,6 +1,6 @@
 # eyebrow
 
-Lifestyle auctions for clothing, furniture, curiosities, memorabilia and artworks. Each consigned piece has its own lot and bidding window. New auctions run for 168 hours from opening. Winning bidders receive their lots via UPS. Collectors can track ownership, negotiate direct offers and relist pieces they own.
+Lifestyle auctions for clothing, furniture, curiosities and artworks. Each consigned piece has its own lot and bidding window. New auctions run for 168 hours from opening. Winning bidders receive their lots via UPS. Collectors can track ownership, negotiate direct offers and relist pieces they own.
 
 Built with Next.js App Router, TypeScript, Tailwind CSS and Supabase.
 

@@ -22,7 +22,7 @@ export type Database = {
           artist_name: string
           auction_id: string | null
           auction_round: number
-          category: LotCategory | "objects"
+          category: LotCategory | "objects" | "memorabilia"
           bids_count: number
           closed_at: string | null
           condition_report: string
