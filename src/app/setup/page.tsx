@@ -109,6 +109,8 @@ export default function SetupPage() {
               Scandinavian furniture requests and let curators manage their
               publication in the database. Migrations 0021 and 0022 add four
               fashion requests and enable the Clothing category for new lots.
+              Migration 0023 adds six more clothing requests. Migration 0024
+              enables Accessories and adds eight individual handbag requests.
             </p>
           </li>
 

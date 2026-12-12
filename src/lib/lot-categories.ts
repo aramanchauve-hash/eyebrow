@@ -1,5 +1,6 @@
 export const LOT_CATEGORIES = [
   { value: "clothing", label: "Clothing" },
+  { value: "accessories", label: "Accessories" },
   { value: "furniture", label: "Furniture" },
   { value: "curiosities", label: "Curiosities" },
   { value: "art", label: "Artworks" },

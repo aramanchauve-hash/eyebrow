@@ -3,6 +3,7 @@ import { FURNITURE_PREVIEWS } from "./seed-furniture";
 import { OBJECT_PREVIEWS } from "./seed-objects";
 import { SCANDINAVIAN_CONSIGNMENT_CALLS } from "./scandinavian-designs";
 import { ARCHIVAL_CLOTHING_CALLS } from "./archival-clothing";
+import { DESIGNER_BAG_CALLS } from "./designer-bags";
 
 function demoBiddingWindow(openedAt: string) {
   const weekMs = 7 * 24 * 60 * 60 * 1000;
@@ -212,6 +213,7 @@ export const SEED_ARTWORKS: ArtworkLot[] = [
   ...OBJECT_PREVIEWS,
   ...SCANDINAVIAN_CONSIGNMENT_CALLS,
   ...ARCHIVAL_CLOTHING_CALLS,
+  ...DESIGNER_BAG_CALLS,
 ];
 
 export const SEED_BIDS: Record<string, BidEntry[]> = {

@@ -204,6 +204,19 @@ export function SubmitArtworkForm({
       setSubmitting(false);
       return;
     }
+    // Editorial requests can go live before the database accepts the new category.
+    if (category === "accessories") {
+      const { data: imports } = await supabase
+        .from("catalogue_imports")
+        .select("batch")
+        .eq("batch", "designer-bags-01");
+      if (!imports?.length) {
+        setErrorMsg("Accessories submissions are temporarily unavailable. Please try again later.");
+        setSubmitting(false);
+        return;
+      }
+    }
+
     const slug = createArtworkSlug(artistName, title);
     const uploadedUrls: string[] = [];
 

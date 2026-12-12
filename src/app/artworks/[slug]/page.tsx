@@ -7,6 +7,7 @@ import { BidPanel } from "@/components/bid-panel";
 import { SellerInvitation } from "@/components/seller-invitation";
 import { scandinavianDesigns } from "@/lib/data/scandinavian-designs";
 import { archivalClothingDesigns } from "@/lib/data/archival-clothing";
+import designerBags from "@/lib/data/designer-bags.json";
 import { formatEuro, getArtworkDetail, isReferenceLot, isSeekingConsignment } from "@/lib/data/catalog";
 import { getSupabaseConfigStatus } from "@/lib/supabase/config";
 import { getLotCategoryLabel } from "@/lib/lot-categories";
@@ -14,7 +15,7 @@ import type { OwnershipEventType } from "@/types/catalog";
 import furnitureCredits from "../../../../public/furniture/credits.json";
 import objectCredits from "../../../../public/objects/credits.json";
 
-const consignmentDesigns = [...scandinavianDesigns, ...archivalClothingDesigns];
+const consignmentDesigns = [...scandinavianDesigns, ...archivalClothingDesigns, ...designerBags];
 
 const ownershipEventLabels: Record<OwnershipEventType, string> = {
   consigned: "Consigned for auction",
