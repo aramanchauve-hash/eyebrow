@@ -15,6 +15,7 @@ type CategoryFilter = LotCategory | "all";
 
 const featuredCategories = [
   { category: "clothing", image: "/categories/clothing.jpg", tone: "bg-[#dcd2c9]" },
+  { category: "accessories", image: "/categories/accessories.jpg", tone: "bg-[#e2d4b8]" },
   { category: "furniture", image: "/furniture/dresser-elephant-armchair.jpg", tone: "bg-[#d9cabb]" },
   { category: "curiosities", image: "/objects/microscope.jpg", tone: "bg-[#d1d2b9]" },
   { category: "art", image: "/categories/artworks.jpg", tone: "bg-[#d9d3c4]" },
@@ -93,13 +94,13 @@ export function LotsBrowser({ lots, demo }: { lots: ArtworkLot[]; demo: boolean 
       <h2 className="mb-5 font-serif text-4xl font-medium tracking-tight text-[#233c32] sm:text-5xl">
         Browse by category
       </h2>
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5">
         {featuredCategories.map((entry) => (
           <button key={entry.category} type="button" aria-pressed={category === entry.category} aria-controls="catalogue-results"
             onClick={() => exploreCategory(entry.category)}
             className="group flex h-full min-w-0 flex-col text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#244839]">
             <span className={`relative block aspect-[1.65] w-full shrink-0 overflow-hidden ${entry.tone}`}>
-              <Image src={entry.image} alt="" fill sizes="(min-width: 1280px) 280px, (min-width: 768px) 25vw, 50vw"
+              <Image src={entry.image} alt="" fill sizes="(min-width: 1280px) 220px, (min-width: 1024px) 20vw, (min-width: 640px) 33vw, 50vw"
                 className="object-contain py-2 mix-blend-multiply transition-transform duration-300 motion-safe:group-hover:scale-105 sm:py-3" />
             </span>
             <span className={`flex min-h-[4.25rem] w-full flex-1 items-start justify-between gap-2 border-b pb-2 pt-2.5 text-[#213e32] ${category === entry.category ? "border-b-2 border-[#27503e]" : "border-[#c9c4b8]"}`}>

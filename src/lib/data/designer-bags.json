@@ -1,0 +1,98 @@
+[
+  {
+    "editorialCode": "A01",
+    "slug": "hermes-birkin-30",
+    "title": "Birkin 30",
+    "designer": "Hermès",
+    "country": "France",
+    "period": "Edition to be confirmed",
+    "materials": "Leather with metal hardware",
+    "note": "Two short handles frame the Birkin’s wide opening. Please photograph the handles, base corners and front straps, and note the leather and colour if known.",
+    "sourceName": "Hermès",
+    "sourceUrl": "https://www.hermes.com/us/en/content/106191-birkin/"
+  },
+  {
+    "editorialCode": "A02",
+    "slug": "hermes-kelly-28",
+    "title": "Kelly 28",
+    "designer": "Hermès",
+    "country": "France",
+    "period": "Edition to be confirmed",
+    "materials": "Leather with metal turn-lock clasp",
+    "note": "The Kelly has a single top handle and a pair of straps that meet at the clasp. We welcome both Sellier and Retourné versions. Please show the side seams and any accompanying shoulder strap.",
+    "sourceName": "Hermès",
+    "sourceUrl": "https://www.hermes.com/us/en/content/106196-kelly/"
+  },
+  {
+    "editorialCode": "A03",
+    "slug": "louis-vuitton-speedy-30-monogram",
+    "title": "Speedy 30 in Monogram canvas",
+    "designer": "Louis Vuitton",
+    "country": "France",
+    "period": "Edition to be confirmed",
+    "materials": "Coated canvas with natural cowhide trim",
+    "note": "Rolled leather handles sit above the Speedy’s rounded sides. Please show the canvas along the folds and the patina on the handles, and mention any padlock or keys that come with the bag.",
+    "sourceName": "Louis Vuitton",
+    "sourceUrl": "https://us.louisvuitton.com/eng-us/products/speedy-30-monogram-nvprod5320020v/M46980"
+  },
+  {
+    "editorialCode": "A04",
+    "slug": "louis-vuitton-alma-bb-monogram",
+    "title": "Alma BB in Monogram canvas",
+    "designer": "Louis Vuitton",
+    "country": "France",
+    "period": "Edition to be confirmed",
+    "materials": "Coated canvas with natural cowhide trim",
+    "note": "The Alma BB pairs a domed top with a broad leather base. Please include a view of the underside and photographs of the zip, key bell and detachable strap if present.",
+    "sourceName": "Louis Vuitton",
+    "sourceUrl": "https://us.louisvuitton.com/eng-us/products/alma-bb-monogram-nvprod5190086v/M46990"
+  },
+  {
+    "editorialCode": "A05",
+    "slug": "celine-classique-triomphe",
+    "title": "Classique Triomphe shoulder bag",
+    "designer": "Celine",
+    "country": "France",
+    "period": "Edition to be confirmed",
+    "materials": "Shiny calfskin with gold-finish hardware",
+    "note": "The two halves of the Triomphe clasp meet at the centre of the flap. Please show the clasp open and closed, along with the edges of the flap and the three interior compartments.",
+    "sourceName": "Celine",
+    "sourceUrl": "https://www.celine.com/en-us/women/handbags/triomphe/classique-triomphe-bag-in-shiny-calfskin-187363BF4.38NO.html"
+  },
+  {
+    "editorialCode": "A06",
+    "slug": "celine-luggage-grained-calfskin",
+    "title": "Luggage tote in grained calfskin",
+    "designer": "Celine",
+    "country": "France",
+    "period": "Edition to be confirmed",
+    "materials": "Grained calfskin with suede calfskin lining",
+    "note": "The Luggage tote has two handles and a zip pocket on the front. Please measure the base width and show the side panels, handle attachments and lining.",
+    "sourceName": "Celine",
+    "sourceUrl": "https://www.celine.com/en-us/women/handbags/luggage/luggage-in-grained-calfskin-L108K3056.38NO.html"
+  },
+  {
+    "editorialCode": "A07",
+    "slug": "gucci-jackie-1961",
+    "title": "Jackie 1961 shoulder bag",
+    "designer": "Gucci",
+    "country": "Italy",
+    "period": "Edition to be confirmed",
+    "materials": "Leather with metal piston clasp",
+    "note": "A narrow strap runs down the curved body of the Jackie 1961 to a piston clasp. We’re seeking a leather version. Please include close-ups of the clasp and the underside of the shoulder strap.",
+    "sourceName": "Gucci",
+    "sourceUrl": "https://www.gucci.com/us/en/st/stories/article/crafting-an-icon-gucci-jackie-1961"
+  },
+  {
+    "editorialCode": "A08",
+    "slug": "gucci-bamboo-1947",
+    "title": "Bamboo 1947 top-handle bag",
+    "designer": "Gucci",
+    "country": "Italy",
+    "period": "Edition to be confirmed",
+    "materials": "Leather with a curved bamboo handle",
+    "note": "Gucci artisans heat and bend the bamboo handle by hand. Please photograph its curve and both attachment points, and note any cracks or repairs to the bamboo.",
+    "sourceName": "Gucci",
+    "sourceUrl": "https://www.gucci.com/us/en/st/stories/article/crafting-an-icon-gucci-bamboo-1947"
+  }
+]

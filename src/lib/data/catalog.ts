@@ -2,6 +2,7 @@ import { createPublicClient, getSupabaseConfigStatus } from "@/lib/supabase/conf
 import { SEED_ARTWORKS, SEED_BIDS } from "@/lib/data/seed-catalog";
 import { SCANDINAVIAN_CONSIGNMENT_CALLS } from "@/lib/data/scandinavian-designs";
 import { ARCHIVAL_CLOTHING_CALLS } from "@/lib/data/archival-clothing";
+import { DESIGNER_BAG_CALLS } from "@/lib/data/designer-bags";
 import { isLotCategory, type LotCategory } from "@/lib/lot-categories";
 import { translateSystemLabel } from "@/lib/system-labels";
 import type {
@@ -93,7 +94,10 @@ const seededCategories = new Map<string, LotCategory>(
   SEED_ARTWORKS.map((lot) => [lot.slug, lot.category])
 );
 const consignmentSlugs = new Set(SCANDINAVIAN_CONSIGNMENT_CALLS.map((lot) => lot.slug));
-const clothingSlugs = new Set(ARCHIVAL_CLOTHING_CALLS.map((lot) => lot.slug));
+const fashionImports = [
+  { batch: "archival-clothing-01", requests: ARCHIVAL_CLOTHING_CALLS },
+  { batch: "designer-bags-01", requests: DESIGNER_BAG_CALLS },
+];
 
 function missingCatalogueRelation(error: { code: string; message: string } | null, relation: string): boolean {
   if (!error) return false;
@@ -294,13 +298,19 @@ export async function getHomeData(): Promise<{
       }
     }
 
-    if (!artworks.some((lot) => clothingSlugs.has(lot.slug))) {
+    const publishedSlugs = new Set(artworks.map((lot) => lot.slug));
+    const missingImports = fashionImports.filter(({ requests }) =>
+      !requests.some((request) => publishedSlugs.has(request.slug))
+    );
+    if (missingImports.length > 0) {
       try {
         const { data, error } = await supabase.from("catalogue_imports")
-          .select("batch").eq("batch", "archival-clothing-01").limit(1);
-        // The import receipt survives if editors withdraw every request.
-        if ((!error && data?.length === 0) || missingCatalogueRelation(error, "catalogue_imports")) {
-          artworks.push(...ARCHIVAL_CLOTHING_CALLS);
+          .select("batch").in("batch", missingImports.map(({ batch }) => batch));
+        // A receipt survives even if editors withdraw every request in a batch.
+        if (data || missingCatalogueRelation(error, "catalogue_imports")) {
+          for (const { batch, requests } of missingImports) {
+            if (!data?.some((receipt) => receipt.batch === batch)) artworks.push(...requests);
+          }
         }
       } catch {
         // Keep real inventory visible when the import state cannot be confirmed.
